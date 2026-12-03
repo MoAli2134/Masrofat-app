@@ -1,0 +1,149 @@
+// شاشة إضافة / تعديل مصروف
+import 'package:flutter/material.dart';
+import '../models/models.dart';
+import '../services/database_helper.dart';
+
+class AddExpenseScreen extends StatefulWidget {
+  final Expense? expense; // إذا كان موجوداً فهي عملية تعديل
+
+  const AddExpenseScreen({super.key, this.expense});
+
+  @override
+  State<AddExpenseScreen> createState() => _AddExpenseScreenState();
+}
+
+class _AddExpenseScreenState extends State<AddExpenseScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _amountController = TextEditingController();
+  final _noteController = TextEditingController();
+  String _category = expenseCategories.first;
+  String _paymentMethod = paymentMethods.first;
+  DateTime _date = DateTime.now();
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.expense;
+    if (e != null) {
+      _amountController.text = e.amount.toStringAsFixed(2);
+      _noteController.text = e.note;
+      _category = e.category;
+      _paymentMethod = e.paymentMethod;
+      _date = e.date;
+    }
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+    );
+    if (picked != null) {
+      setState(() => _date = picked);
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final amount = double.parse(_amountController.text.trim());
+    final expense = Expense(
+      id: widget.expense?.id,
+      amount: amount,
+      category: _category,
+      date: _date,
+      note: _noteController.text.trim(),
+      paymentMethod: _paymentMethod,
+    );
+    if (widget.expense == null) {
+      await DatabaseHelper.instance.insertExpense(expense);
+    } else {
+      await DatabaseHelper.instance.updateExpense(expense);
+    }
+    if (!mounted) return;
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEdit = widget.expense != null;
+    return Scaffold(
+      appBar: AppBar(title: Text(isEdit ? 'تعديل مصروف' : 'إضافة مصروف')),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextFormField(
+              controller: _amountController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'المبلغ (£)',
+                prefixText: '£ ',
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) {
+                if (v == null || v.trim().isEmpty) return 'اكتب المبلغ';
+                final n = double.tryParse(v.trim());
+                if (n == null || n <= 0) return 'اكتب مبلغاً صحيحاً أكبر من صفر';
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              value: _category,
+              decoration: const InputDecoration(labelText: 'الفئة', border: OutlineInputBorder()),
+              items: expenseCategories
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .toList(),
+              onChanged: (v) => setState(() => _category = v!),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('التاريخ'),
+              subtitle: Text('${_date.day}/${_date.month}/${_date.year}'),
+              trailing: const Icon(Icons.calendar_today),
+              onTap: _pickDate,
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: _paymentMethod,
+              decoration: const InputDecoration(labelText: 'طريقة الدفع', border: OutlineInputBorder()),
+              items: paymentMethods
+                  .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                  .toList(),
+              onChanged: (v) => setState(() => _paymentMethod = v!),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _noteController,
+              decoration: const InputDecoration(
+                labelText: 'ملاحظة (اختياري)',
+                hintText: 'مثال: تسوق أسبوعي من تيسكو',
+                border: OutlineInputBorder(),
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: _saving ? null : _save,
+              style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+              child: Text(_saving ? 'جارٍ الحفظ...' : (isEdit ? 'حفظ التعديل' : 'حفظ المصروف')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
