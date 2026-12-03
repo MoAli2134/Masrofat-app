@@ -124,4 +124,89 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               children: ['الكل', ...expenseCategories].map((c) {
                 final selected = _categoryFilter == c;
                 return Padding(
-                  padding: const EdgeInsets.only(left: 6
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    label: Text(c),
+                    selected: selected,
+                    onSelected: (_) {
+                      setState(() => _categoryFilter = c);
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('عدد المصروفات: ${_filtered.length}'),
+                Text('الإجمالي: ${formatPounds(_filteredTotal)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _filtered.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'لا توجد مصروفات مطابقة.\nجرّب تغيير الشهر أو الفئة أو البحث.',
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: _filtered.length,
+                        itemBuilder: (_, i) {
+                          final e = _filtered[i];
+                          return Card(
+                            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                            child: ListTile(
+                              leading: CircleAvatar(
+                                backgroundColor: Color(categoryColors[e.category] ?? 0xFF9E9E9E),
+                                child: Text(e.category.substring(0, 1), style: const TextStyle(color: Colors.white)),
+                              ),
+                              title: Text(e.note.isEmpty ? e.category : e.note),
+                              subtitle: Text('${e.category} • ${e.date.day}/${e.date.month}/${e.date.year} • ${e.paymentMethod}'),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(formatPounds(e.amount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit, size: 20),
+                                    onPressed: () async {
+                                      final changed = await Navigator.push<bool>(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => AddExpenseScreen(expense: e)),
+                                      );
+                                      if (changed == true) _loadData();
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete, size: 20, color: Colors.red),
+                                    onPressed: () => _confirmDelete(e),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          final added = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(builder: (_) => const AddExpenseScreen()),
+          );
+          if (added == true) _loadData();
+        },
+        tooltip: 'إضافة مصروف',
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}

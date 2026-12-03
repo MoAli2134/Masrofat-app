@@ -214,4 +214,32 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final added = await Navigator.push
+          final added = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(builder: (_) => const AddExpenseScreen()),
+          );
+          if (added == true) _loadData();
+        },
+        tooltip: 'إضافة مصروف',
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _summaryCard(String label, String value, Color color) {
+    return Card(
+      color: color.withOpacity(0.12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 13)),
+            const SizedBox(height: 6),
+            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+          ],
+        ),
+      ),
+    );
+  }
+}

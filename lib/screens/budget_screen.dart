@@ -116,4 +116,59 @@ class _BudgetScreenState extends State<BudgetScreen> {
             if (exceeded)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
-                child: Text('تنبيه: تجاوزت هذه الميزانية!', style: TextStyle(color: Colors.red
+                child: Text('تنبيه: تجاوزت هذه الميزانية!', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'الميزانية الشهرية (£)',
+                      prefixText: '£ ',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () => _saveBudget(category, controller.text),
+                  child: const Text('حفظ'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('الميزانية الشهرية')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Text(
+                  'حدّد ميزانية لكل شهر، وسيظهر لك التقدم والتنبيه عند التجاوز.',
+                  style: TextStyle(color: Colors.grey),
+                ),
+                const SizedBox(height: 12),
+                _budgetRow('الميزانية الإجمالية للشهر', '__total__', _monthTotal),
+                const SizedBox(height: 8),
+                const Text('ميزانية كل فئة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                ...expenseCategories.map(
+                  (cat) => _budgetRow(cat, cat, _spent[cat] ?? 0),
+                ),
+              ],
+            ),
+    );
+  }
+}
