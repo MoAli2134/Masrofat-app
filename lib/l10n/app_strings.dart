@@ -75,6 +75,14 @@ class AppStrings {
     'saving': {'ar': 'جارٍ الحفظ...', 'en': 'Saving...'},
     'saveChanges': {'ar': 'حفظ التعديل', 'en': 'Save changes'},
     'saveExpense': {'ar': 'حفظ المصروف', 'en': 'Save expense'},
+    'saveFailed': {
+      'ar': 'تعذّر حفظ المصروف، حاول مرة أخرى.',
+      'en': 'Could not save the expense, please try again.'
+    },
+    'savedInMonth': {
+      'ar': 'تم حفظ المصروف في شهر {month}.',
+      'en': 'Expense saved in {month}.'
+    },
     // Expenses list
     'expenses': {'ar': 'المصروفات', 'en': 'Expenses'},
     'searchNotes': {'ar': 'بحث في الملاحظات', 'en': 'Search notes'},
@@ -86,8 +94,8 @@ class AppStrings {
     // Budget
     'monthlyBudget': {'ar': 'الميزانية الشهرية', 'en': 'Monthly budget'},
     'budgetIntro': {
-      'ar': 'حدّد ميزانية لكل شهر، وسيظهر لك التقدم والتنبيه عند التجاوز.',
-      'en': 'Set a budget for each month to see your progress and a warning when you go over it.'
+      'ar': 'الميزانية المحددة هنا تسري على كل شهر حتى تغيّرها.',
+      'en': 'The budget you set here applies every month until you change it.'
     },
     'totalBudgetLabel': {
       'ar': 'الميزانية الإجمالية للشهر',
@@ -200,10 +208,6 @@ class AppStrings {
       'en': 'The launcher icon changes after a moment; on some devices you may need to restart the phone.'
     },
     // Voice input
-    'voiceListening': {
-      'ar': 'جارٍ الاستماع... تحدث الآن',
-      'en': 'Listening... speak now'
-    },
     'voiceUnavailable': {
       'ar': 'التعرف على الصوت غير متاح على هذا الجهاز',
       'en': 'Speech recognition is not available on this device'
@@ -243,8 +247,6 @@ class AppStrings {
       'ar': 'لا توجد عناصر في هذا القسم بعد',
       'en': 'No items in this section yet'
     },
-    'customItemAdded': {'ar': 'تمت إضافة العنصر', 'en': 'Item added'},
-    'customSectionAdded': {'ar': 'تمت إضافة القسم', 'en': 'Section added'},
     // Bill types
     'billType': {'ar': 'نوع الفاتورة', 'en': 'Bill type'},
     'addCustomBillType': {
@@ -259,13 +261,32 @@ class AppStrings {
       'ar': 'اسم النوع بالإنجليزية',
       'en': 'Type name in English'
     },
-    'customBillTypeAdded': {
-      'ar': 'تمت إضافة نوع الفاتورة',
-      'en': 'Bill type added'
-    },
     'enterTypeName': {'ar': 'أدخل اسم النوع', 'en': 'Enter the type name'},
-    // Rename
-    'rename': {'ar': 'إعادة التسمية', 'en': 'Rename'},
+    // Rename / delete / reset
+    'deleteSection': {'ar': 'حذف القسم', 'en': 'Delete section'},
+    'deleteItem': {'ar': 'حذف العنصر', 'en': 'Delete item'},
+    'deleteBillType': {'ar': 'حذف نوع الفاتورة', 'en': 'Delete bill type'},
+    'resetName': {
+      'ar': 'إعادة الاسم الأصلي',
+      'en': 'Reset to original name'
+    },
+    'deleted': {'ar': 'تم الحذف', 'en': 'Deleted'},
+    'nameReset': {
+      'ar': 'تمت إعادة الاسم الأصلي',
+      'en': 'Name reset to original'
+    },
+    'confirmDeleteSection': {
+      'ar': 'هل تريد حذف القسم "{name}"؟ ستُنقل عناصره إلى قسم "أخرى".',
+      'en': 'Delete the section "{name}"? Its items will move to "Other".'
+    },
+    'confirmDeleteItem': {
+      'ar': 'هل تريد حذف العنصر "{name}" من القائمة؟',
+      'en': 'Delete "{name}" from the list?'
+    },
+    'confirmDeleteBillType': {
+      'ar': 'هل تريد حذف نوع الفاتورة "{name}"؟ ستصبح الفواتير التي تستخدمه من نوع "أخرى".',
+      'en': 'Delete the bill type "{name}"? Bills using it will become "Other".'
+    },
     'renameSection': {'ar': 'إعادة تسمية القسم', 'en': 'Rename section'},
     'renameItem': {'ar': 'إعادة تسمية العنصر', 'en': 'Rename item'},
     'renameBillType': {
@@ -411,12 +432,6 @@ class AppStrings {
     if (isArabic) return _categoryAr[stored] ?? stored;
     return _supplyCategoryEn[stored] ?? stored;
   }
-
-  static String supplyCategoryDisplay(String stored,
-          {List<CustomSupplySection>? customSections,
-          Map<String, NameOverride>? overrides}) =>
-      supplySectionDisplay(stored,
-          customSections: customSections, overrides: overrides);
 
   /// اسم نوع الفاتورة للعرض (جاهز أو مخصص)، مع تجاوز إعادة التسمية.
   static String billTypeDisplay(String stored,
