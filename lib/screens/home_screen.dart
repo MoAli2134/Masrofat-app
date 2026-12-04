@@ -130,8 +130,18 @@ class _HomeScreenState extends State<HomeScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(AppStrings.t('monthBudget'), style: const TextStyle(fontWeight: FontWeight.bold)),
-                                Text('${formatPounds(_monthTotal)} / ${formatPounds(_totalBudget!)}'),
+                                Flexible(
+                                  child: Text(AppStrings.t('monthBudget'),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold)),
+                                ),
+                                Flexible(
+                                  child: Text(
+                                      '${formatPounds(_monthTotal)} / ${formatPounds(_totalBudget!)}',
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.end),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 8),

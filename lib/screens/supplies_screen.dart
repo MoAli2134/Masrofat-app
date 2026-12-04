@@ -605,7 +605,14 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                                 fontSize: 12, color: Colors.grey)),
                       ),
                     const SizedBox(height: 8),
-                    Row(
+                    // Wrap instead of Row: the two buttons together are
+                    // wider than the dialog in both languages (Arabic
+                    // labels are longer), so a Row cut the second button
+                    // off at the screen edge. A Wrap drops it to a
+                    // second line instead of overflowing.
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 0,
                       children: [
                         TextButton.icon(
                           icon: const Icon(Icons.add, size: 18),
@@ -732,8 +739,11 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(formatPounds(item.estimatedPrice * item.quantity),
-                style: const TextStyle(fontWeight: FontWeight.bold)),
+            Flexible(
+              child: Text(formatPounds(item.estimatedPrice * item.quantity),
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
             IconButton(
               icon: const Icon(Icons.delete, size: 20, color: Colors.red),
               onPressed: () async {
@@ -779,23 +789,30 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          Column(children: [
-                            Text(AppStrings.t('remainingToBuy')),
-                            Text(AppStrings.itemsCount(_remainingCount),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16)),
-                          ]),
-                          Column(children: [
-                            Text(AppStrings.t('remainingCost')),
-                            Text(formatPounds(_remainingTotal),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: Colors.blue)),
-                          ]),
+                          Expanded(
+                            child: Column(children: [
+                              Text(AppStrings.t('remainingToBuy'),
+                                  textAlign: TextAlign.center),
+                              Text(AppStrings.itemsCount(_remainingCount),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16)),
+                            ]),
+                          ),
+                          Expanded(
+                            child: Column(children: [
+                              Text(AppStrings.t('remainingCost'),
+                                  textAlign: TextAlign.center),
+                              Text(formatPounds(_remainingTotal),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: Colors.blue)),
+                            ]),
+                          ),
                         ],
                       ),
                     ),

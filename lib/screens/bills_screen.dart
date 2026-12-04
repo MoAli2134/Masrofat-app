@@ -405,20 +405,44 @@ class _BillsScreenState extends State<BillsScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          Column(children: [
-                            Text(AppStrings.t('totalBills')),
-                            Text(formatPounds(_totalThisMonth), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          ]),
-                          Column(children: [
-                            Text(AppStrings.t('paidThisMonth')),
-                            Text(formatPounds(_paidThisMonth), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.green)),
-                          ]),
-                          Column(children: [
-                            Text(AppStrings.t('remaining')),
-                            Text(formatPounds(_totalThisMonth - _paidThisMonth), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.orange)),
-                          ]),
+                          Expanded(
+                            child: Column(children: [
+                              Text(AppStrings.t('totalBills'),
+                                  textAlign: TextAlign.center),
+                              Text(formatPounds(_totalThisMonth),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16)),
+                            ]),
+                          ),
+                          Expanded(
+                            child: Column(children: [
+                              Text(AppStrings.t('paidThisMonth'),
+                                  textAlign: TextAlign.center),
+                              Text(formatPounds(_paidThisMonth),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: Colors.green)),
+                            ]),
+                          ),
+                          Expanded(
+                            child: Column(children: [
+                              Text(AppStrings.t('remaining'),
+                                  textAlign: TextAlign.center),
+                              Text(
+                                  formatPounds(
+                                      _totalThisMonth - _paidThisMonth),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: Colors.orange)),
+                            ]),
+                          ),
                         ],
                       ),
                     ),
@@ -465,7 +489,12 @@ class _BillsScreenState extends State<BillsScreen> {
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(formatPounds(b.amount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                    Flexible(
+                                      child: Text(formatPounds(b.amount),
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.bold)),
+                                    ),
                                     IconButton(icon: const Icon(Icons.edit, size: 20), onPressed: () => _showBillDialog(bill: b)),
                                     IconButton(icon: const Icon(Icons.delete, size: 20, color: Colors.red), onPressed: () => _confirmDelete(b)),
                                   ],

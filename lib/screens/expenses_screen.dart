@@ -151,7 +151,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 IconButton(icon: Icon(prevIcon), onPressed: () => _changeMonth(-1)),
-                Text(AppStrings.monthName(year, month), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                Flexible(
+                  child: Text(AppStrings.monthName(year, month),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                ),
                 IconButton(icon: Icon(nextIcon), onPressed: () => _changeMonth(1)),
               ],
             ),
@@ -223,7 +227,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Text(formatPounds(e.amount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  Flexible(
+                                    child: Text(formatPounds(e.amount),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
+                                  ),
                                   IconButton(
                                     icon: const Icon(Icons.edit, size: 20),
                                     onPressed: () async {

@@ -70,7 +70,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(icon: Icon(prevIcon), onPressed: () => _changeMonth(-1)),
-                    Text(AppStrings.monthName(year, month), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                    Flexible(
+                      child: Text(AppStrings.monthName(year, month),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                    ),
                     IconButton(icon: Icon(nextIcon), onPressed: () => _changeMonth(1)),
                   ],
                 ),
@@ -108,7 +112,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(AppStrings.categoryDisplay(e.key), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                Flexible(
+                                  child: Text(AppStrings.categoryDisplay(e.key),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold)),
+                                ),
                                 Text('${formatPounds(e.value)} • ${(percent * 100).toStringAsFixed(0)}%'),
                               ],
                             ),
