@@ -1,14 +1,19 @@
 // مصروفات البيت - تطبيق لتتبع مصروفات البيت والفواتير ومستلزمات البيت
-// عربي (RTL)، العملة جنيه إسترليني £، يعمل بدون إنترنت، مكتبات مجانية فقط
+// ثنائي اللغة: عربي (RTL، الافتراضي) وإنجليزي (LTR)، العملة جنيه إسترليني £،
+// يعمل بدون إنترنت، مكتبات مجانية فقط
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'l10n/app_strings.dart';
+import 'l10n/language_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/expenses_screen.dart';
 import 'screens/budget_screen.dart';
 import 'screens/bills_screen.dart';
 import 'screens/supplies_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LanguageService.instance.load();
   runApp(const MasrofatApp());
 }
 
@@ -17,23 +22,27 @@ class MasrofatApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'مصروفات البيت',
-      debugShowCheckedModeBanner: false,
-      // واجهة عربية من اليمين لليسار
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-        useMaterial3: true,
-        fontFamily: null,
-      ),
-      home: const MainNavigation(),
+    return ValueListenableBuilder<String>(
+      valueListenable: LanguageService.instance.code,
+      builder: (context, code, _) {
+        return MaterialApp(
+          title: AppStrings.t('appTitle'),
+          debugShowCheckedModeBanner: false,
+          locale: Locale(code),
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+            useMaterial3: true,
+            fontFamily: null,
+          ),
+          home: const MainNavigation(),
+        );
+      },
     );
   }
 }
@@ -66,12 +75,22 @@ class _MainNavigationState extends State<MainNavigation> {
         selectedItemColor: Colors.teal,
         unselectedItemColor: Colors.grey,
         onTap: (i) => setState(() => _index = i),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'الرئيسية'),
-          BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'المصروفات'),
-          BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: 'الميزانية'),
-          BottomNavigationBarItem(icon: Icon(Icons.description), label: 'الفواتير'),
-          BottomNavigationBarItem(icon: Icon(Icons.shopping_cart), label: 'المستلزمات'),
+        items: [
+          BottomNavigationBarItem(
+              icon: const Icon(Icons.home),
+              label: AppStrings.t('navHome')),
+          BottomNavigationBarItem(
+              icon: const Icon(Icons.receipt_long),
+              label: AppStrings.t('navExpenses')),
+          BottomNavigationBarItem(
+              icon: const Icon(Icons.account_balance_wallet),
+              label: AppStrings.t('navBudget')),
+          BottomNavigationBarItem(
+              icon: const Icon(Icons.description),
+              label: AppStrings.t('navBills')),
+          BottomNavigationBarItem(
+              icon: const Icon(Icons.shopping_cart),
+              label: AppStrings.t('navSupplies')),
         ],
       ),
     );
