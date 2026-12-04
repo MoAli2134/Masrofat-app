@@ -428,12 +428,3 @@ String currentMonthKey() {
   final now = DateTime.now();
   return '${now.year}-${now.month.toString().padLeft(2, '0')}';
 }
-
-/// اسم الشهر بالعربية (اسم بسيط للعرض)
-String monthNameArabic(int year, int month) {
-  const names = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
-  ];
-  return '${names[month - 1]} $year';
-}
