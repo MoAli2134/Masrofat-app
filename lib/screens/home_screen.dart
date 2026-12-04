@@ -7,6 +7,7 @@ import '../models/models.dart';
 import '../services/database_helper.dart';
 import 'add_expense_screen.dart';
 import 'reports_screen.dart';
+import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -55,6 +56,16 @@ class _HomeScreenState extends State<HomeScreen> {
         title: Text(AppStrings.t('appTitle')),
         actions: [
           const LanguageToggleButton(),
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: AppStrings.t('settings'),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.bar_chart),
             tooltip: AppStrings.t('reports'),
