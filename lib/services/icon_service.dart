@@ -37,23 +37,28 @@ class IconService {
   }
 
   /// Save the choice, then ask Android to switch the launcher icon.
-  /// Returns false if the native call failed (the choice is still saved,
-  /// so the UI can tell the user to try again or restart).
+  /// The choice is only shown as current and saved AFTER the native
+  /// call succeeds, so a failed switch can never leave the UI and
+  /// storage claiming an icon that is not actually active.
+  /// Returns false if the native call failed.
   Future<bool> setIcon(String key) async {
     if (!all.contains(key)) return false;
-    current.value = key;
+    bool ok;
     try {
-      await DatabaseHelper.instance.setSetting('appIcon', key);
-    } catch (_) {
-      // Icon still switches for this session even if saving fails.
-    }
-    try {
-      final ok = await _channel.invokeMethod<bool>('setIcon', {'alias': key});
-      return ok ?? true;
+      ok = await _channel.invokeMethod<bool>('setIcon', {'alias': key}) ??
+          true;
     } on PlatformException catch (_) {
       return false;
     } on MissingPluginException catch (_) {
       return false;
     }
+    if (!ok) return false;
+    current.value = key;
+    try {
+      await DatabaseHelper.instance.setSetting('appIcon', key);
+    } catch (_) {
+      // The icon already switched; the saved choice follows next load.
+    }
+    return true;
   }
 }

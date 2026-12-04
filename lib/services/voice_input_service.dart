@@ -24,6 +24,31 @@ class VoiceInputService {
   String get localeId =>
       LanguageService.instance.isArabic ? 'ar_EG' : 'en_GB';
 
+  /// معرّف اللغة المتاح فعلاً على الجهاز: المفضل أولاً، ثم الرجوع
+  /// إلى ar / ar-SA للعربية أو en للإنجليزية عند عدم توفره.
+  Future<String> _resolveLocaleId() async {
+    try {
+      final locales = await _speech.locales();
+      final ids = locales.map((l) => l.localeId).toSet();
+      if (LanguageService.instance.isArabic) {
+        for (final candidate in ['ar_EG', 'ar', 'ar_SA']) {
+          if (ids.contains(candidate)) return candidate;
+        }
+        final anyAr = ids.where((id) => id.startsWith('ar')).toList();
+        if (anyAr.isNotEmpty) return anyAr.first;
+      } else {
+        for (final candidate in ['en_GB', 'en']) {
+          if (ids.contains(candidate)) return candidate;
+        }
+        final anyEn = ids.where((id) => id.startsWith('en')).toList();
+        if (anyEn.isNotEmpty) return anyEn.first;
+      }
+    } catch (_) {
+      // الرجوع إلى المعرف المفضل عند تعذر قراءة اللغات المتاحة
+    }
+    return localeId;
+  }
+
   Future<bool> _ensureInitialized(
       void Function(String kind) onError) async {
     _onError = onError;
@@ -65,9 +90,10 @@ class VoiceInputService {
     }
     final ok = await _ensureInitialized(onError);
     if (!ok) return VoiceStartResult.unavailable;
+    final effectiveLocale = await _resolveLocaleId();
     try {
       final started = await _speech.listen(
-        localeId: localeId,
+        localeId: effectiveLocale,
         listenOptions: stt.SpeechListenOptions(
           listenMode: stt.ListenMode.confirmation,
           partialResults: true,

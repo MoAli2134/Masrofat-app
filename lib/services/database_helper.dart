@@ -372,6 +372,11 @@ class DatabaseHelper {
 
   Future<int> deleteCustomSupplySection(String key) async {
     final db = await database;
+    // Supply items in the deleted section move to 'other' so they
+    // stay visible instead of pointing at a section that no longer
+    // exists.
+    await db.update('supplies', {'category': 'other'},
+        where: 'category = ?', whereArgs: [key]);
     await db.delete('custom_supply_items',
         where: 'section_key = ?', whereArgs: [key]);
     return await db.delete('custom_supply_sections',
@@ -412,6 +417,10 @@ class DatabaseHelper {
 
   Future<int> deleteCustomBillType(String key) async {
     final db = await database;
+    // Bills using the deleted type fall back to 'other' so none is
+    // left pointing at a type that no longer exists.
+    await db.update('bills', {'type': 'other'},
+        where: 'type = ?', whereArgs: [key]);
     return await db
         .delete('custom_bill_types', where: 'key = ?', whereArgs: [key]);
   }
