@@ -15,7 +15,7 @@ class AppStrings {
 
   static const Map<String, Map<String, String>> _values = {
     // App / navigation
-    'appTitle': {'ar': 'مصروفات البيت', 'en': 'Household Expenses'},
+    'appTitle': {'ar': 'Mo House', 'en': 'Mo House'},
     'navHome': {'ar': 'الرئيسية', 'en': 'Home'},
     'navExpenses': {'ar': 'المصروفات', 'en': 'Expenses'},
     'navBudget': {'ar': 'الميزانية', 'en': 'Budget'},
@@ -166,6 +166,37 @@ class AppStrings {
     'noExpensesMonth': {
       'ar': 'لا توجد مصروفات في هذا الشهر.',
       'en': 'No expenses this month.'
+    },
+    // Settings
+    'settings': {'ar': 'الإعدادات', 'en': 'Settings'},
+    'settingsLanguage': {'ar': 'اللغة', 'en': 'Language'},
+    'settingsTheme': {'ar': 'المظهر', 'en': 'Appearance'},
+    'settingsAccent': {'ar': 'لون التطبيق', 'en': 'Accent colour'},
+    'settingsAppIcon': {'ar': 'أيقونة التطبيق', 'en': 'App icon'},
+    'languageArabic': {'ar': 'العربية', 'en': 'Arabic'},
+    'languageEnglish': {'ar': 'الإنجليزية', 'en': 'English'},
+    'themeLight': {'ar': 'فاتح', 'en': 'Light'},
+    'themeDark': {'ar': 'داكن', 'en': 'Dark'},
+    'themeSystem': {'ar': 'حسب النظام', 'en': 'System'},
+    'accentTeal': {'ar': 'أخضر مزرق', 'en': 'Teal green'},
+    'accentBlue': {'ar': 'أزرق', 'en': 'Blue'},
+    'accentPurple': {'ar': 'بنفسجي', 'en': 'Purple'},
+    'accentOrange': {'ar': 'برتقالي', 'en': 'Orange'},
+    'iconGreen': {'ar': 'أخضر', 'en': 'Green'},
+    'iconBlue': {'ar': 'أزرق', 'en': 'Blue'},
+    'iconPurple': {'ar': 'بنفسجي', 'en': 'Purple'},
+    'iconOrange': {'ar': 'برتقالي', 'en': 'Orange'},
+    'iconChanged': {
+      'ar': 'تم تغيير الأيقونة، ستظهر على الشاشة الرئيسية بعد لحظات.',
+      'en': 'Icon changed — it will appear on your home screen in a moment.'
+    },
+    'iconChangeFailed': {
+      'ar': 'لم يتغير شكل الأيقونة، جرّب مرة أخرى.',
+      'en': 'The icon could not be changed, please try again.'
+    },
+    'iconNote': {
+      'ar': 'ستتغير أيقونة التطبيق على الشاشة الرئيسية بعد لحظات، وقد تحتاج إلى إعادة تشغيل الهاتف في بعض الأجهزة.',
+      'en': 'The launcher icon changes after a moment; on some devices you may need to restart the phone.'
     },
   };
 
