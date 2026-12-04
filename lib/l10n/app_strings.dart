@@ -4,6 +4,7 @@
 // in the screens. Stored data (categories, payment methods, supply
 // categories) stays in Arabic in the database and is translated here
 // only at display time.
+import '../models/models.dart';
 import 'language_service.dart';
 
 class AppStrings {
@@ -56,13 +57,13 @@ class AppStrings {
     // Add / edit expense
     'addExpense': {'ar': 'إضافة مصروف', 'en': 'Add expense'},
     'editExpense': {'ar': 'تعديل مصروف', 'en': 'Edit expense'},
-    'enterAmount': {'ar': 'اكتب المبلغ', 'en': 'Enter the amount'},
+    'enterAmount': {'ar': 'أدخل المبلغ', 'en': 'Enter the amount'},
     'enterValidAmount': {
-      'ar': 'اكتب مبلغاً صحيحاً أكبر من صفر',
+      'ar': 'أدخل مبلغًا صحيحًا أكبر من صفر',
       'en': 'Enter a valid amount greater than zero'
     },
     'enterValidAmountShort': {
-      'ar': 'اكتب مبلغاً صحيحاً',
+      'ar': 'أدخل مبلغًا صحيحًا',
       'en': 'Enter a valid amount'
     },
     'paymentMethod': {'ar': 'طريقة الدفع', 'en': 'Payment method'},
@@ -78,7 +79,7 @@ class AppStrings {
     'expenses': {'ar': 'المصروفات', 'en': 'Expenses'},
     'searchNotes': {'ar': 'بحث في الملاحظات', 'en': 'Search notes'},
     'noMatchingExpenses': {
-      'ar': 'لا توجد مصروفات مطابقة.\nجرّب تغيير الشهر أو الفئة أو البحث.',
+      'ar': 'لا توجد مصروفات مطابقة.\nحاول تغيير الشهر أو الفئة أو البحث.',
       'en': 'No matching expenses.\nTry changing the month, category or search.'
     },
     'deleteExpense': {'ar': 'حذف المصروف', 'en': 'Delete expense'},
@@ -121,18 +122,18 @@ class AppStrings {
       'ar': 'مثال: إيجار، كهرباء، إنترنت',
       'en': 'Example: rent, electricity, internet'
     },
-    'enterBillName': {'ar': 'اكتب اسم الفاتورة', 'en': 'Enter the bill name'},
+    'enterBillName': {'ar': 'أدخل اسم الفاتورة', 'en': 'Enter the bill name'},
     'dueDay': {
       'ar': 'يوم الاستحقاق في الشهر (1-31)',
       'en': 'Due day of the month (1-31)'
     },
-    'enterDay': {'ar': 'اكتب يوماً بين 1 و 31', 'en': 'Enter a day between 1 and 31'},
+    'enterDay': {'ar': 'أدخل يومًا بين 1 و 31', 'en': 'Enter a day between 1 and 31'},
     'deleteBill': {'ar': 'حذف الفاتورة', 'en': 'Delete bill'},
     'overdue': {'ar': 'متأخرة هذا الشهر', 'en': 'Overdue this month'},
     'paidSuffix': {'ar': 'مدفوعة هذا الشهر', 'en': 'Paid this month'},
     // Supplies
     'supplies': {'ar': 'مستلزمات البيت', 'en': 'Household supplies'},
-    'clearPurchased': {'ar': 'مسح المشترى', 'en': 'Clear purchased'},
+    'clearPurchased': {'ar': 'مسح العناصر المشتراة', 'en': 'Clear purchased'},
     'remainingToBuy': {'ar': 'المتبقي شراؤه', 'en': 'Still to buy'},
     'remainingCost': {
       'ar': 'التكلفة التقديرية المتبقية',
@@ -145,18 +146,18 @@ class AppStrings {
     'addItem': {'ar': 'إضافة عنصر', 'en': 'Add item'},
     'itemName': {'ar': 'اسم العنصر', 'en': 'Item name'},
     'itemNameHint': {
-      'ar': 'مثال: رز، حليب، صابون',
+      'ar': 'مثال: أرز، حليب، صابون',
       'en': 'Example: rice, milk, soap'
     },
-    'enterItemName': {'ar': 'اكتب اسم العنصر', 'en': 'Enter the item name'},
+    'enterItemName': {'ar': 'أدخل اسم العنصر', 'en': 'Enter the item name'},
     'quantity': {'ar': 'الكمية', 'en': 'Quantity'},
     'enterValidQuantity': {
-      'ar': 'اكتب كمية صحيحة',
+      'ar': 'أدخل كمية صحيحة',
       'en': 'Enter a valid quantity'
     },
     'estimatedPrice': {'ar': 'السعر التقديري (£)', 'en': 'Estimated price (£)'},
     'enterValidPrice': {
-      'ar': 'اكتب سعراً صحيحاً',
+      'ar': 'أدخل سعرًا صحيحًا',
       'en': 'Enter a valid price'
     },
     'clearPurchasedTitle': {'ar': 'مسح المشتريات', 'en': 'Clear purchased items'},
@@ -191,13 +192,94 @@ class AppStrings {
       'en': 'Icon changed — it will appear on your home screen in a moment.'
     },
     'iconChangeFailed': {
-      'ar': 'لم يتغير شكل الأيقونة، جرّب مرة أخرى.',
+      'ar': 'لم يتغير شكل الأيقونة، حاول مرة أخرى.',
       'en': 'The icon could not be changed, please try again.'
     },
     'iconNote': {
       'ar': 'ستتغير أيقونة التطبيق على الشاشة الرئيسية بعد لحظات، وقد تحتاج إلى إعادة تشغيل الهاتف في بعض الأجهزة.',
       'en': 'The launcher icon changes after a moment; on some devices you may need to restart the phone.'
     },
+    // Voice input
+    'voiceListening': {
+      'ar': 'جارٍ الاستماع... تحدث الآن',
+      'en': 'Listening... speak now'
+    },
+    'voiceUnavailable': {
+      'ar': 'التعرف على الصوت غير متاح على هذا الجهاز',
+      'en': 'Speech recognition is not available on this device'
+    },
+    'voicePermissionDenied': {
+      'ar': 'تم رفض إذن الميكروفون. فعّله من إعدادات الهاتف لاستخدام الإدخال الصوتي.',
+      'en': 'Microphone permission was denied. Enable it in your phone settings to use voice input.'
+    },
+    'voiceTapToSpeak': {'ar': 'اضغط للتحدث', 'en': 'Tap to speak'},
+    'voiceStop': {'ar': 'إيقاف الاستماع', 'en': 'Stop listening'},
+    // Supplies sections / items
+    'section': {'ar': 'القسم', 'en': 'Section'},
+    'chooseFromList': {'ar': 'اختر من القائمة', 'en': 'Choose from the list'},
+    'addCustomItem': {'ar': 'إضافة عنصر جديد', 'en': 'Add a custom item'},
+    'addCustomSection': {'ar': 'إضافة قسم جديد', 'en': 'Add a new section'},
+    'sectionNameAr': {
+      'ar': 'اسم القسم بالعربية',
+      'en': 'Section name in Arabic'
+    },
+    'sectionNameEn': {
+      'ar': 'اسم القسم بالإنجليزية',
+      'en': 'Section name in English'
+    },
+    'itemNameAr': {
+      'ar': 'اسم العنصر بالعربية',
+      'en': 'Item name in Arabic'
+    },
+    'itemNameEn': {
+      'ar': 'اسم العنصر بالإنجليزية',
+      'en': 'Item name in English'
+    },
+    'enterSectionName': {
+      'ar': 'أدخل اسم القسم',
+      'en': 'Enter the section name'
+    },
+    'noItemsInSection': {
+      'ar': 'لا توجد عناصر في هذا القسم بعد',
+      'en': 'No items in this section yet'
+    },
+    'customItemAdded': {'ar': 'تمت إضافة العنصر', 'en': 'Item added'},
+    'customSectionAdded': {'ar': 'تمت إضافة القسم', 'en': 'Section added'},
+    // Bill types
+    'billType': {'ar': 'نوع الفاتورة', 'en': 'Bill type'},
+    'addCustomBillType': {
+      'ar': 'إضافة نوع فاتورة جديد',
+      'en': 'Add a custom bill type'
+    },
+    'billTypeNameAr': {
+      'ar': 'اسم النوع بالعربية',
+      'en': 'Type name in Arabic'
+    },
+    'billTypeNameEn': {
+      'ar': 'اسم النوع بالإنجليزية',
+      'en': 'Type name in English'
+    },
+    'customBillTypeAdded': {
+      'ar': 'تمت إضافة نوع الفاتورة',
+      'en': 'Bill type added'
+    },
+    'enterTypeName': {'ar': 'أدخل اسم النوع', 'en': 'Enter the type name'},
+    // Rename
+    'rename': {'ar': 'إعادة التسمية', 'en': 'Rename'},
+    'renameSection': {'ar': 'إعادة تسمية القسم', 'en': 'Rename section'},
+    'renameItem': {'ar': 'إعادة تسمية العنصر', 'en': 'Rename item'},
+    'renameBillType': {
+      'ar': 'إعادة تسمية نوع الفاتورة',
+      'en': 'Rename bill type'
+    },
+    'renamed': {'ar': 'تمت إعادة التسمية', 'en': 'Renamed'},
+    'renameHint': {
+      'ar': 'اضغط مطولًا على عنصر لإعادة تسميته',
+      'en': 'Long-press an item to rename it'
+    },
+    'enterName': {'ar': 'أدخل الاسم', 'en': 'Enter the name'},
+    'nameAr': {'ar': 'الاسم بالعربية', 'en': 'Name in Arabic'},
+    'nameEn': {'ar': 'الاسم بالإنجليزية', 'en': 'Name in English'},
   };
 
   /// Look up a string by key in the current language.
@@ -232,19 +314,135 @@ class AppStrings {
   };
 
   static const Map<String, String> _supplyCategoryEn = {
-    'أكل': 'Food',
+    'أكل': 'Other',
     'تنظيف': 'Cleaning',
     'أخرى': 'Other',
   };
 
+  /// أسماء أقسام المستلزمات بكلتا اللغتين (مفاتيح ثابتة)
+  static const Map<String, Map<String, String>> _supplySectionNames = {
+    'fruits': {'ar': 'فواكه', 'en': 'Fruits'},
+    'vegetables': {'ar': 'خضروات', 'en': 'Vegetables'},
+    'meat': {'ar': 'لحوم', 'en': 'Meat'},
+    'poultry': {'ar': 'دواجن', 'en': 'Poultry'},
+    'dairy': {'ar': 'ألبان وأجبان', 'en': 'Dairy & Cheese'},
+    'bakery': {'ar': 'مخبوزات', 'en': 'Bakery'},
+    'drinks': {'ar': 'مشروبات', 'en': 'Drinks'},
+    'cleaning': {'ar': 'تنظيف', 'en': 'Cleaning'},
+    'other': {'ar': 'أخرى', 'en': 'Other'},
+  };
+
+  /// أسماء أنواع الفواتير بكلتا اللغتين (مفاتيح ثابتة)
+  static const Map<String, Map<String, String>> _billTypeNames = {
+    'water': {'ar': 'ماء', 'en': 'Water'},
+    'electricity': {'ar': 'كهرباء', 'en': 'Electricity / Energy'},
+    'gas': {'ar': 'غاز', 'en': 'Gas'},
+    'rent': {'ar': 'إيجار', 'en': 'Rent'},
+    'council_tax': {'ar': 'ضريبة المجلس', 'en': 'Council Tax'},
+    'internet': {'ar': 'إنترنت', 'en': 'Internet'},
+    'phone': {'ar': 'هاتف', 'en': 'Phone'},
+    'insurance': {'ar': 'تأمين', 'en': 'Insurance'},
+    'tv_licence': {'ar': 'رخصة التلفاز', 'en': 'TV Licence'},
+    'other': {'ar': 'أخرى', 'en': 'Other'},
+  };
+
+  /// عرض القيم المخزنة بالعربية الفصحى: القيم المخزنة نفسها لا تتغير
+  /// (لتبقى الفواتير والمصروفات القديمة مرتبطة بها)، بل تُعرض فقط
+  /// بصياغة فصحى، مثل 'أكل وشرب' -> 'طعام وشراب' و'كاش' -> 'نقدًا'.
+  static const Map<String, String> _categoryAr = {
+    'أكل وشرب': 'طعام وشراب',
+  };
+
+  static const Map<String, String> _paymentAr = {
+    'كاش': 'نقدًا',
+  };
+
   static String categoryDisplay(String stored) =>
-      isArabic ? stored : (_categoryEn[stored] ?? stored);
+      isArabic
+          ? (_categoryAr[stored] ?? stored)
+          : (_categoryEn[stored] ?? stored);
 
   static String paymentDisplay(String stored) =>
-      isArabic ? stored : (_paymentEn[stored] ?? stored);
+      isArabic
+          ? (_paymentAr[stored] ?? stored)
+          : (_paymentEn[stored] ?? stored);
 
-  static String supplyCategoryDisplay(String stored) =>
-      isArabic ? stored : (_supplyCategoryEn[stored] ?? stored);
+  /// تجاوز إعادة تسمية عنصر جاهز، إن وُجد، بالاسم المعروض.
+  static String _overrideDisplay(
+      Map<String, NameOverride>? overrides, String kind, String key) {
+    final o = overrides?['$kind:$key'];
+    return o == null ? '' : o.displayName(isArabic);
+  }
+
+  /// اسم قسم مستلزمات جاهز أو مخصص، مع مراعاة تجاوز إعادة التسمية.
+  static String presetSectionName(String key,
+      {Map<String, NameOverride>? overrides}) {
+    final renamed = _overrideDisplay(overrides, 'section', key);
+    if (renamed.isNotEmpty) return renamed;
+    final mapped = _supplySectionNames[key];
+    if (mapped != null) return mapped[lang] ?? mapped['ar']!;
+    return key;
+  }
+
+  /// اسم عنصر مستلزمات جاهز، مع مراعاة تجاوز إعادة التسمية.
+  static String presetItemName(String sectionKey, String itemKey,
+      {Map<String, NameOverride>? overrides}) {
+    final renamed =
+        _overrideDisplay(overrides, 'supply_item', '$sectionKey:$itemKey');
+    if (renamed.isNotEmpty) return renamed;
+    return '';
+  }
+
+  /// اسم قسم المستلزمات للعرض. يتعامل مع المفاتيح الجديدة
+  /// والقيم العربية القديمة والأقسام المخصصة وتجاوز إعادة التسمية.
+  static String supplySectionDisplay(String stored,
+      {List<CustomSupplySection>? customSections,
+      Map<String, NameOverride>? overrides}) {
+    final renamed = _overrideDisplay(overrides, 'section', stored);
+    if (renamed.isNotEmpty) return renamed;
+    if (customSections != null) {
+      for (final s in customSections) {
+        if (s.key == stored) return s.displayName(isArabic);
+      }
+    }
+    final mapped = _supplySectionNames[stored];
+    if (mapped != null) return mapped[lang] ?? mapped['ar']!;
+    // قيم عربية قديمة لم تُهاجَر بعد
+    if (isArabic) return _categoryAr[stored] ?? stored;
+    return _supplyCategoryEn[stored] ?? stored;
+  }
+
+  static String supplyCategoryDisplay(String stored,
+          {List<CustomSupplySection>? customSections,
+          Map<String, NameOverride>? overrides}) =>
+      supplySectionDisplay(stored,
+          customSections: customSections, overrides: overrides);
+
+  /// اسم نوع الفاتورة للعرض (جاهز أو مخصص)، مع تجاوز إعادة التسمية.
+  static String billTypeDisplay(String stored,
+      {List<CustomBillType>? customTypes,
+      Map<String, NameOverride>? overrides}) {
+    final renamed = _overrideDisplay(overrides, 'bill_type', stored);
+    if (renamed.isNotEmpty) return renamed;
+    if (customTypes != null) {
+      for (final t in customTypes) {
+        if (t.key == stored) return t.displayName(isArabic);
+      }
+    }
+    final mapped = _billTypeNames[stored];
+    if (mapped != null) return mapped[lang] ?? mapped['ar']!;
+    return stored;
+  }
+
+  /// اسم نوع فاتورة جاهز باللغتين، مع مراعاة تجاوز إعادة التسمية.
+  static ({String ar, String en}) billTypeNames(String key,
+      {Map<String, NameOverride>? overrides}) {
+    final o = overrides?['bill_type:$key'];
+    if (o != null) return (ar: o.nameAr, en: o.nameEn);
+    final m = _billTypeNames[key];
+    if (m != null) return (ar: m['ar']!, en: m['en']!);
+    return (ar: key, en: key);
+  }
 
   /// The 'الكل' (All) filter sentinel is stored internally as Arabic.
   static String allDisplay(String stored) =>
@@ -293,7 +491,7 @@ class AppStrings {
       : 'Do you want to delete the bill "$name"?';
 
   static String confirmClearPurchased(int n) => isArabic
-      ? 'هل تريد مسح $n عنصر تم شراؤها؟'
+      ? 'هل تريد حذف $n من العناصر المشتراة؟'
       : (n == 1
           ? 'Do you want to clear 1 purchased item?'
           : 'Do you want to clear $n purchased items?');
