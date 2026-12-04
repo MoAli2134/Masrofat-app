@@ -1,19 +1,32 @@
 // حوار إعادة التسمية المشترك: حقلان للاسم بالعربية والإنجليزية.
-// يعيد ({String ar, String en}) عند الحفظ، أو null عند الإلغاء.
+// يعيد RenameResult عند الحفظ أو عند طلب حذف أو إعادة الاسم الأصلي،
+// أو null عند الإلغاء.
 // الاسم العربي إلزامي، والإنجليزي اختياري (يُعرض العربي عند غيابه).
+// showDelete: إظهار زر حذف (للعناصر المخصصة فقط).
+// showReset: إظهار زر إعادة الاسم الأصلي (للعناصر الجاهزة المُعاد
+// تسميتها فقط).
 import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 
-Future<({String ar, String en})?> showRenameDialog(
+typedef RenameResult = ({
+  String ar,
+  String en,
+  bool deleteRequested,
+  bool resetRequested,
+});
+
+Future<RenameResult?> showRenameDialog(
   BuildContext context, {
   required String title,
   required String initialAr,
   required String initialEn,
+  bool showDelete = false,
+  bool showReset = false,
 }) async {
   final arController = TextEditingController(text: initialAr);
   final enController = TextEditingController(text: initialEn);
   final formKey = GlobalKey<FormState>();
-  final saved = await showDialog<bool>(
+  final action = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
@@ -39,13 +52,24 @@ Future<({String ar, String en})?> showRenameDialog(
         ),
       ),
       actions: [
+        if (showReset)
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'reset'),
+            child: Text(AppStrings.t('resetName')),
+          ),
+        if (showDelete)
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'delete'),
+            child: Text(AppStrings.t('delete'),
+                style: const TextStyle(color: Colors.red)),
+          ),
         TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(ctx, 'cancel'),
             child: Text(AppStrings.t('cancel'))),
         ElevatedButton(
           onPressed: () {
             if (formKey.currentState!.validate()) {
-              Navigator.pop(ctx, true);
+              Navigator.pop(ctx, 'save');
             }
           },
           child: Text(AppStrings.t('save')),
@@ -53,6 +77,17 @@ Future<({String ar, String en})?> showRenameDialog(
       ],
     ),
   );
-  if (saved != true) return null;
-  return (ar: arController.text.trim(), en: enController.text.trim());
+  if (action == 'delete') {
+    return (ar: '', en: '', deleteRequested: true, resetRequested: false);
+  }
+  if (action == 'reset') {
+    return (ar: '', en: '', deleteRequested: false, resetRequested: true);
+  }
+  if (action != 'save') return null;
+  return (
+    ar: arController.text.trim(),
+    en: enController.text.trim(),
+    deleteRequested: false,
+    resetRequested: false,
+  );
 }
