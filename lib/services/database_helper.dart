@@ -20,7 +20,7 @@ class DatabaseHelper {
   Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'masrofat.db');
-    return await openDatabase(path, version: 2, onCreate: _onCreate, onUpgrade: _onUpgrade);
+    return await openDatabase(path, version: 4, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -29,6 +29,59 @@ class DatabaseHelper {
         CREATE TABLE IF NOT EXISTS settings(
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
+        )
+      ''');
+    }
+    if (oldVersion < 3) {
+      // جداول الإضافات المخصصة (أقسام وعناصر مستلزمات + أنواع فواتير)
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS custom_supply_sections(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          key TEXT NOT NULL UNIQUE,
+          name_ar TEXT NOT NULL DEFAULT '',
+          name_en TEXT NOT NULL DEFAULT ''
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS custom_supply_items(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          section_key TEXT NOT NULL,
+          name_ar TEXT NOT NULL DEFAULT '',
+          name_en TEXT NOT NULL DEFAULT ''
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS custom_bill_types(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          key TEXT NOT NULL UNIQUE,
+          name_ar TEXT NOT NULL DEFAULT '',
+          name_en TEXT NOT NULL DEFAULT ''
+        )
+      ''');
+      // نوع الفاتورة: عمود جديد، القيم القديمة تصبح 'other'
+      final billColumns = await db.rawQuery('PRAGMA table_info(bills)');
+      final hasType = billColumns.any((c) => c['name'] == 'type');
+      if (!hasType) {
+        await db.execute(
+            "ALTER TABLE bills ADD COLUMN type TEXT NOT NULL DEFAULT 'other'");
+      }
+      // ترحيل فئات المستلزمات القديمة إلى مفاتيح الأقسام الجديدة
+      await db.update('supplies', {'category': 'cleaning'},
+          where: 'category = ?', whereArgs: ['تنظيف']);
+      await db.update('supplies', {'category': 'other'},
+          where: 'category = ?', whereArgs: ['أكل']);
+      await db.update('supplies', {'category': 'other'},
+          where: 'category = ?', whereArgs: ['أخرى']);
+    }
+    if (oldVersion < 4) {
+      // تجاوزات إعادة تسمية العناصر الجاهزة (أقسام وعناصر ونوع فاتورة)
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS name_overrides(
+          kind TEXT NOT NULL,
+          key TEXT NOT NULL,
+          name_ar TEXT NOT NULL DEFAULT '',
+          name_en TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (kind, key)
         )
       ''');
     }
@@ -59,7 +112,8 @@ class DatabaseHelper {
         amount REAL NOT NULL,
         dueDay INTEGER NOT NULL,
         isPaid INTEGER NOT NULL DEFAULT 0,
-        paidMonth TEXT NOT NULL DEFAULT ''
+        paidMonth TEXT NOT NULL DEFAULT '',
+        type TEXT NOT NULL DEFAULT 'other'
       )
     ''');
     await db.execute('''
@@ -67,9 +121,44 @@ class DatabaseHelper {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         quantity INTEGER NOT NULL DEFAULT 1,
-        category TEXT NOT NULL DEFAULT 'أكل',
+        category TEXT NOT NULL DEFAULT 'other',
         estimatedPrice REAL NOT NULL DEFAULT 0,
         isPurchased INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    // ---------- الأقسام والعناصر وأنواع الفواتير المخصصة ----------
+    await db.execute('''
+      CREATE TABLE custom_supply_sections(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        key TEXT NOT NULL UNIQUE,
+        name_ar TEXT NOT NULL DEFAULT '',
+        name_en TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE custom_supply_items(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        section_key TEXT NOT NULL,
+        name_ar TEXT NOT NULL DEFAULT '',
+        name_en TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE custom_bill_types(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        key TEXT NOT NULL UNIQUE,
+        name_ar TEXT NOT NULL DEFAULT '',
+        name_en TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    // ---------- تجاوزات إعادة تسمية العناصر الجاهزة ----------
+    await db.execute('''
+      CREATE TABLE name_overrides(
+        kind TEXT NOT NULL,
+        key TEXT NOT NULL,
+        name_ar TEXT NOT NULL DEFAULT '',
+        name_en TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (kind, key)
       )
     ''');
     // ---------- الإعدادات (مثل اللغة المحفوظة) ----------
@@ -265,5 +354,120 @@ class DatabaseHelper {
   Future<int> deletePurchasedSupplies() async {
     final db = await database;
     return await db.delete('supplies', where: 'isPurchased = ?', whereArgs: [1]);
+  }
+
+  // ---------- الأقسام المخصصة للمستلزمات ----------
+
+  Future<int> insertCustomSupplySection(CustomSupplySection section) async {
+    final db = await database;
+    return await db.insert('custom_supply_sections', section.toMap());
+  }
+
+  Future<List<CustomSupplySection>> getAllCustomSupplySections() async {
+    final db = await database;
+    final maps =
+        await db.query('custom_supply_sections', orderBy: 'id ASC');
+    return maps.map((m) => CustomSupplySection.fromMap(m)).toList();
+  }
+
+  Future<int> deleteCustomSupplySection(String key) async {
+    final db = await database;
+    await db.delete('custom_supply_items',
+        where: 'section_key = ?', whereArgs: [key]);
+    return await db.delete('custom_supply_sections',
+        where: 'key = ?', whereArgs: [key]);
+  }
+
+  // ---------- العناصر المخصصة للمستلزمات ----------
+
+  Future<int> insertCustomSupplyItem(CustomSupplyItem item) async {
+    final db = await database;
+    return await db.insert('custom_supply_items', item.toMap());
+  }
+
+  Future<List<CustomSupplyItem>> getAllCustomSupplyItems() async {
+    final db = await database;
+    final maps = await db.query('custom_supply_items', orderBy: 'id ASC');
+    return maps.map((m) => CustomSupplyItem.fromMap(m)).toList();
+  }
+
+  Future<int> deleteCustomSupplyItem(int id) async {
+    final db = await database;
+    return await db.delete('custom_supply_items',
+        where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ---------- أنواع الفواتير المخصصة ----------
+
+  Future<int> insertCustomBillType(CustomBillType type) async {
+    final db = await database;
+    return await db.insert('custom_bill_types', type.toMap());
+  }
+
+  Future<List<CustomBillType>> getAllCustomBillTypes() async {
+    final db = await database;
+    final maps = await db.query('custom_bill_types', orderBy: 'id ASC');
+    return maps.map((m) => CustomBillType.fromMap(m)).toList();
+  }
+
+  Future<int> deleteCustomBillType(String key) async {
+    final db = await database;
+    return await db
+        .delete('custom_bill_types', where: 'key = ?', whereArgs: [key]);
+  }
+
+  // ---------- إعادة تسمية الأقسام والعناصر وأنواع الفواتير ----------
+
+  Future<int> updateCustomSupplySection(CustomSupplySection section) async {
+    final db = await database;
+    return await db.update(
+      'custom_supply_sections',
+      section.toMap(),
+      where: 'id = ?',
+      whereArgs: [section.id],
+    );
+  }
+
+  Future<int> updateCustomSupplyItem(CustomSupplyItem item) async {
+    final db = await database;
+    return await db.update(
+      'custom_supply_items',
+      item.toMap(),
+      where: 'id = ?',
+      whereArgs: [item.id],
+    );
+  }
+
+  Future<int> updateCustomBillType(CustomBillType type) async {
+    final db = await database;
+    return await db.update(
+      'custom_bill_types',
+      type.toMap(),
+      where: 'id = ?',
+      whereArgs: [type.id],
+    );
+  }
+
+  /// تجاوزات إعادة تسمية العناصر الجاهزة: تُحفظ باسم المفتاح الأصلي
+  /// فيبقى ارتباط العناصر والفواتير الحالية بالمفتاح كما هو.
+  Future<List<NameOverride>> getNameOverrides() async {
+    final db = await database;
+    final maps = await db.query('name_overrides', orderBy: 'kind ASC, key ASC');
+    return maps.map((m) => NameOverride.fromMap(m)).toList();
+  }
+
+  Future<void> setNameOverride(NameOverride override) async {
+    final db = await database;
+    await db.insert(
+      'name_overrides',
+      override.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<int> deleteNameOverride(String kind, String key) async {
+    final db = await database;
+    return await db.delete('name_overrides',
+        where: 'kind = ? AND key = ?', whereArgs: [kind, key]);
   }
 }
