@@ -1,7 +1,7 @@
 name: masrofat
 description: "مصروفات البيت - تطبيق لتتبع مصروفات البيت والفواتير ومستلزمات البيت"
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -24,3 +24,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/icons/icon_green.png
+    - assets/icons/icon_blue.png
+    - assets/icons/icon_purple.png
+    - assets/icons/icon_orange.png
