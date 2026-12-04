@@ -15,8 +15,34 @@ const List<String> expenseCategories = [
 /// طرق الدفع
 const List<String> paymentMethods = ['كاش', 'بطاقة'];
 
-/// فئات مستلزمات البيت
-const List<String> supplyCategories = ['أكل', 'تنظيف', 'أخرى'];
+/// فئات مستلزمات البيت — مفاتيح أقسام ثابتة (تُعرض مترجمة)
+/// القيم القديمة ('أكل'، 'تنظيف'، 'أخرى') تُهاجَر في قاعدة البيانات
+/// إلى 'other' / 'cleaning' عند الترقية إلى الإصدار 3.
+const List<String> supplyCategories = [
+  'fruits',
+  'vegetables',
+  'meat',
+  'poultry',
+  'dairy',
+  'bakery',
+  'drinks',
+  'cleaning',
+  'other',
+];
+
+/// أنواع الفواتير — مفاتيح ثابتة (تُعرض مترجمة)
+const List<String> billTypes = [
+  'water',
+  'electricity',
+  'gas',
+  'rent',
+  'council_tax',
+  'internet',
+  'phone',
+  'insurance',
+  'tv_licence',
+  'other',
+];
 
 /// ألوان الفئات (تستخدم في الرسم البياني)
 const Map<String, int> categoryColors = {
@@ -100,6 +126,7 @@ class Bill {
   final int dueDay; // يوم الاستحقاق في الشهر (1-31)
   final bool isPaid;
   final String paidMonth; // الشهر الذي تم الدفع فيه بصيغة yyyy-MM
+  final String type; // مفتاح نوع الفاتورة من billTypes ('other' افتراضياً)
 
   Bill({
     this.id,
@@ -108,6 +135,7 @@ class Bill {
     required this.dueDay,
     this.isPaid = false,
     this.paidMonth = '',
+    this.type = 'other',
   });
 
   /// هل الفاتورة مدفوعة في الشهر الحالي؟
@@ -126,6 +154,7 @@ class Bill {
       'dueDay': dueDay,
       'isPaid': isPaid ? 1 : 0,
       'paidMonth': paidMonth,
+      'type': type,
     };
   }
 
@@ -137,6 +166,7 @@ class Bill {
       dueDay: map['dueDay'] as int,
       isPaid: (map['isPaid'] as int) == 1,
       paidMonth: (map['paidMonth'] as String?) ?? '',
+      type: (map['type'] as String?) ?? 'other',
     );
   }
 
@@ -147,6 +177,7 @@ class Bill {
     int? dueDay,
     bool? isPaid,
     String? paidMonth,
+    String? type,
   }) {
     return Bill(
       id: id ?? this.id,
@@ -155,6 +186,175 @@ class Bill {
       dueDay: dueDay ?? this.dueDay,
       isPaid: isPaid ?? this.isPaid,
       paidMonth: paidMonth ?? this.paidMonth,
+      type: type ?? this.type,
+    );
+  }
+}
+
+/// قسم مخصص يضيفه المستخدم لقائمة المستلزمات
+class CustomSupplySection {
+  final int? id;
+  final String key; // مثل 'custom_1700000000000'
+  final String nameAr;
+  final String nameEn;
+
+  const CustomSupplySection({
+    this.id,
+    required this.key,
+    required this.nameAr,
+    required this.nameEn,
+  });
+
+  String displayName(bool isArabic) =>
+      isArabic ? nameAr : (nameEn.isEmpty ? nameAr : nameEn);
+
+  CustomSupplySection copyWith(
+      {int? id, String? key, String? nameAr, String? nameEn}) {
+    return CustomSupplySection(
+      id: id ?? this.id,
+      key: key ?? this.key,
+      nameAr: nameAr ?? this.nameAr,
+      nameEn: nameEn ?? this.nameEn,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'key': key,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+      };
+
+  factory CustomSupplySection.fromMap(Map<String, dynamic> map) {
+    return CustomSupplySection(
+      id: map['id'] as int?,
+      key: map['key'] as String,
+      nameAr: (map['name_ar'] as String?) ?? '',
+      nameEn: (map['name_en'] as String?) ?? '',
+    );
+  }
+}
+
+/// عنصر مخصص يضيفه المستخدم داخل قسم من أقسام المستلزمات
+class CustomSupplyItem {
+  final int? id;
+  final String sectionKey; // مفتاح القسم (جاهز أو مخصص)
+  final String nameAr;
+  final String nameEn;
+
+  const CustomSupplyItem({
+    this.id,
+    required this.sectionKey,
+    required this.nameAr,
+    required this.nameEn,
+  });
+
+  String displayName(bool isArabic) =>
+      isArabic ? nameAr : (nameEn.isEmpty ? nameAr : nameEn);
+
+  CustomSupplyItem copyWith(
+      {int? id, String? sectionKey, String? nameAr, String? nameEn}) {
+    return CustomSupplyItem(
+      id: id ?? this.id,
+      sectionKey: sectionKey ?? this.sectionKey,
+      nameAr: nameAr ?? this.nameAr,
+      nameEn: nameEn ?? this.nameEn,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'section_key': sectionKey,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+      };
+
+  factory CustomSupplyItem.fromMap(Map<String, dynamic> map) {
+    return CustomSupplyItem(
+      id: map['id'] as int?,
+      sectionKey: map['section_key'] as String,
+      nameAr: (map['name_ar'] as String?) ?? '',
+      nameEn: (map['name_en'] as String?) ?? '',
+    );
+  }
+}
+
+/// نوع فاتورة مخصص يضيفه المستخدم
+class CustomBillType {
+  final int? id;
+  final String key; // مثل 'custom_1700000000000'
+  final String nameAr;
+  final String nameEn;
+
+  const CustomBillType({
+    this.id,
+    required this.key,
+    required this.nameAr,
+    required this.nameEn,
+  });
+
+  String displayName(bool isArabic) =>
+      isArabic ? nameAr : (nameEn.isEmpty ? nameAr : nameEn);
+
+  CustomBillType copyWith({int? id, String? key, String? nameAr, String? nameEn}) {
+    return CustomBillType(
+      id: id ?? this.id,
+      key: key ?? this.key,
+      nameAr: nameAr ?? this.nameAr,
+      nameEn: nameEn ?? this.nameEn,
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'key': key,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+      };
+
+  factory CustomBillType.fromMap(Map<String, dynamic> map) {
+    return CustomBillType(
+      id: map['id'] as int?,
+      key: map['key'] as String,
+      nameAr: (map['name_ar'] as String?) ?? '',
+      nameEn: (map['name_en'] as String?) ?? '',
+    );
+  }
+}
+
+/// تجاوز اسم لعنصر جاهز (قسم أو عنصر مستلزمات أو نوع فاتورة).
+/// العناصر الجاهزة لا تُعدَّل في مكانها؛ تُحفظ التسمية الجديدة هنا.
+/// kind: 'section' | 'supply_item' | 'bill_type'
+/// key: مفتاح العنصر الجاهز، وللعنصر يكون 'sectionKey:itemKey'.
+class NameOverride {
+  final String kind;
+  final String key;
+  final String nameAr;
+  final String nameEn;
+
+  const NameOverride({
+    required this.kind,
+    required this.key,
+    required this.nameAr,
+    required this.nameEn,
+  });
+
+  String displayName(bool isArabic) =>
+      isArabic ? nameAr : (nameEn.isEmpty ? nameAr : nameEn);
+
+  Map<String, dynamic> toMap() => {
+        'kind': kind,
+        'key': key,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+      };
+
+  factory NameOverride.fromMap(Map<String, dynamic> map) {
+    return NameOverride(
+      kind: map['kind'] as String,
+      key: map['key'] as String,
+      nameAr: (map['name_ar'] as String?) ?? '',
+      nameEn: (map['name_en'] as String?) ?? '',
     );
   }
 }
@@ -172,7 +372,7 @@ class SupplyItem {
     this.id,
     required this.name,
     this.quantity = 1,
-    this.category = 'أكل',
+    this.category = 'other',
     this.estimatedPrice = 0,
     this.isPurchased = false,
   });
@@ -193,7 +393,7 @@ class SupplyItem {
       id: map['id'] as int?,
       name: map['name'] as String,
       quantity: (map['quantity'] as num?)?.toInt() ?? 1,
-      category: (map['category'] as String?) ?? 'أكل',
+      category: (map['category'] as String?) ?? 'other',
       estimatedPrice: (map['estimatedPrice'] as num?)?.toDouble() ?? 0,
       isPurchased: (map['isPurchased'] as int?) == 1,
     );
