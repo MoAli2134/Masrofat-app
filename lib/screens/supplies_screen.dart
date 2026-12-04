@@ -1,5 +1,7 @@
 // شاشة مستلزمات البيت: قائمة تسوق (أكل، تنظيف، أخرى)
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
 
@@ -57,7 +59,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('إضافة عنصر'),
+          title: Text(AppStrings.t('addItem')),
           content: Form(
             key: formKey,
             child: Column(
@@ -65,34 +67,34 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
               children: [
                 TextFormField(
                   controller: nameController,
-                  decoration: const InputDecoration(labelText: 'اسم العنصر', hintText: 'مثال: رز، حليب، صابون'),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'اكتب اسم العنصر' : null,
+                  decoration: InputDecoration(labelText: AppStrings.t('itemName'), hintText: AppStrings.t('itemNameHint')),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? AppStrings.t('enterItemName') : null,
                 ),
                 DropdownButtonFormField<String>(
                   value: category,
-                  decoration: const InputDecoration(labelText: 'الفئة'),
+                  decoration: InputDecoration(labelText: AppStrings.t('category')),
                   items: supplyCategories
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .map((c) => DropdownMenuItem(value: c, child: Text(AppStrings.supplyCategoryDisplay(c))))
                       .toList(),
                   onChanged: (v) => setDialogState(() => category = v!),
                 ),
                 TextFormField(
                   controller: quantityController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'الكمية'),
+                  decoration: InputDecoration(labelText: AppStrings.t('quantity')),
                   validator: (v) {
                     final n = int.tryParse((v ?? '').trim());
-                    if (n == null || n < 1) return 'اكتب كمية صحيحة';
+                    if (n == null || n < 1) return AppStrings.t('enterValidQuantity');
                     return null;
                   },
                 ),
                 TextFormField(
                   controller: priceController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'السعر التقديري (£)', prefixText: '£ '),
+                  decoration: InputDecoration(labelText: AppStrings.t('estimatedPrice'), prefixText: '£ '),
                   validator: (v) {
                     final n = double.tryParse((v ?? '').trim());
-                    if (n == null || n < 0) return 'اكتب سعراً صحيحاً';
+                    if (n == null || n < 0) return AppStrings.t('enterValidPrice');
                     return null;
                   },
                 ),
@@ -100,12 +102,12 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
             ElevatedButton(
               onPressed: () {
                 if (formKey.currentState!.validate()) Navigator.pop(context, true);
               },
-              child: const Text('إضافة'),
+              child: Text(AppStrings.t('add')),
             ),
           ],
         ),
@@ -126,13 +128,13 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('مسح المشتريات'),
-        content: Text('هل تريد مسح $_purchasedCount عنصر تم شراؤها؟'),
+        title: Text(AppStrings.t('clearPurchasedTitle')),
+        content: Text(AppStrings.confirmClearPurchased(_purchasedCount)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('مسح', style: TextStyle(color: Colors.red)),
+            child: Text(AppStrings.t('clear'), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -147,13 +149,14 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مستلزمات البيت'),
+        title: Text(AppStrings.t('supplies')),
         actions: [
+          const LanguageToggleButton(),
           if (_purchasedCount > 0)
             TextButton.icon(
               onPressed: _clearPurchased,
               icon: const Icon(Icons.delete_sweep, color: Colors.white),
-              label: const Text('مسح المشترى', style: TextStyle(color: Colors.white)),
+              label: Text(AppStrings.t('clearPurchased'), style: const TextStyle(color: Colors.white)),
             ),
         ],
       ),
@@ -170,11 +173,11 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           Column(children: [
-                            const Text('المتبقي شراؤه'),
-                            Text('$_remainingCount عنصر', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                            Text(AppStrings.t('remainingToBuy')),
+                            Text(AppStrings.itemsCount(_remainingCount), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                           ]),
                           Column(children: [
-                            const Text('التكلفة التقديرية المتبقية'),
+                            Text(AppStrings.t('remainingCost')),
                             Text(formatPounds(_remainingTotal), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.blue)),
                           ]),
                         ],
@@ -184,9 +187,9 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                 ),
                 Expanded(
                   child: _items.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Text(
-                            'القائمة فارغة.\nاضغط على زر + لإضافة أول عنصر من مستلزمات البيت.',
+                            AppStrings.t('emptySupplies'),
                             textAlign: TextAlign.center,
                           ),
                         )
@@ -205,7 +208,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                                   item.name,
                                   style: TextStyle(decoration: item.isPurchased ? TextDecoration.lineThrough : null),
                                 ),
-                                subtitle: Text('${item.category} • الكمية: ${item.quantity}'),
+                                subtitle: Text(AppStrings.supplySubtitle(AppStrings.supplyCategoryDisplay(item.category), item.quantity)),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -228,7 +231,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddDialog,
-        tooltip: 'إضافة عنصر',
+        tooltip: AppStrings.t('addItem'),
         child: const Icon(Icons.add),
       ),
     );

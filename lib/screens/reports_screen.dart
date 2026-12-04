@@ -1,5 +1,7 @@
 // شاشة التقارير: ملخص شهري حسب الفئة
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
 
@@ -51,8 +53,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final month = int.parse(parts[1]);
     final sorted = _totals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    // In RTL the "previous month" arrow points right; in LTR it points left.
+    final prevIcon = AppStrings.isArabic ? Icons.arrow_forward : Icons.arrow_back;
+    final nextIcon = AppStrings.isArabic ? Icons.arrow_back : Icons.arrow_forward;
     return Scaffold(
-      appBar: AppBar(title: const Text('التقارير الشهرية')),
+      appBar: AppBar(
+        title: Text(AppStrings.t('monthlyReports')),
+        actions: const [LanguageToggleButton()],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -61,9 +69,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    IconButton(icon: const Icon(Icons.arrow_forward), onPressed: () => _changeMonth(-1)),
-                    Text(monthNameArabic(year, month), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                    IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => _changeMonth(1)),
+                    IconButton(icon: Icon(prevIcon), onPressed: () => _changeMonth(-1)),
+                    Text(AppStrings.monthName(year, month), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                    IconButton(icon: Icon(nextIcon), onPressed: () => _changeMonth(1)),
                   ],
                 ),
                 Card(
@@ -72,7 +80,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     padding: const EdgeInsets.all(18),
                     child: Column(
                       children: [
-                        const Text('إجمالي مصروفات الشهر'),
+                        Text(AppStrings.t('monthTotal')),
                         const SizedBox(height: 6),
                         Text(formatPounds(_total), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.blue)),
                       ],
@@ -81,10 +89,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (sorted.isEmpty)
-                  const Card(
+                  Card(
                     child: Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('لا توجد مصروفات في هذا الشهر.', textAlign: TextAlign.center),
+                      padding: const EdgeInsets.all(20),
+                      child: Text(AppStrings.t('noExpensesMonth'), textAlign: TextAlign.center),
                     ),
                   )
                 else
@@ -100,7 +108,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(e.key, style: const TextStyle(fontWeight: FontWeight.bold)),
+                                Text(AppStrings.categoryDisplay(e.key), style: const TextStyle(fontWeight: FontWeight.bold)),
                                 Text('${formatPounds(e.value)} • ${(percent * 100).toStringAsFixed(0)}%'),
                               ],
                             ),

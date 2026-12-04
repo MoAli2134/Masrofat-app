@@ -1,5 +1,7 @@
 // شاشة قائمة المصروفات مع فلترة حسب الشهر والفئة والبحث
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
 import 'add_expense_screen.dart';
@@ -68,13 +70,13 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('حذف المصروف'),
-        content: Text('هل تريد حذف هذا المصروف (${formatPounds(e.amount)})؟'),
+        title: Text(AppStrings.t('deleteExpense')),
+        content: Text(AppStrings.confirmDeleteExpense(formatPounds(e.amount))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف', style: TextStyle(color: Colors.red)),
+            child: Text(AppStrings.t('delete'), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -90,8 +92,14 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final parts = _monthKey.split('-');
     final year = int.parse(parts[0]);
     final month = int.parse(parts[1]);
+    // In RTL the "previous month" arrow points right; in LTR it points left.
+    final prevIcon = AppStrings.isArabic ? Icons.arrow_forward : Icons.arrow_back;
+    final nextIcon = AppStrings.isArabic ? Icons.arrow_back : Icons.arrow_forward;
     return Scaffold(
-      appBar: AppBar(title: const Text('المصروفات')),
+      appBar: AppBar(
+        title: Text(AppStrings.t('expenses')),
+        actions: const [LanguageToggleButton()],
+      ),
       body: Column(
         children: [
           Padding(
@@ -99,19 +107,19 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                IconButton(icon: const Icon(Icons.arrow_forward), onPressed: () => _changeMonth(-1)),
-                Text(monthNameArabic(year, month), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => _changeMonth(1)),
+                IconButton(icon: Icon(prevIcon), onPressed: () => _changeMonth(-1)),
+                Text(AppStrings.monthName(year, month), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                IconButton(icon: Icon(nextIcon), onPressed: () => _changeMonth(1)),
               ],
             ),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: TextField(
-              decoration: const InputDecoration(
-                labelText: 'بحث في الملاحظات',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: AppStrings.t('searchNotes'),
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
               ),
               onChanged: (v) => setState(() => _search = v),
             ),
@@ -126,7 +134,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: ChoiceChip(
-                    label: Text(c),
+                    label: Text(AppStrings.allDisplay(c)),
                     selected: selected,
                     onSelected: (_) {
                       setState(() => _categoryFilter = c);
@@ -141,8 +149,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('عدد المصروفات: ${_filtered.length}'),
-                Text('الإجمالي: ${formatPounds(_filteredTotal)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Text(AppStrings.expenseCount(_filtered.length)),
+                Text('${AppStrings.t('total')}: ${formatPounds(_filteredTotal)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
               ],
             ),
           ),
@@ -150,9 +158,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _filtered.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
-                          'لا توجد مصروفات مطابقة.\nجرّب تغيير الشهر أو الفئة أو البحث.',
+                          AppStrings.t('noMatchingExpenses'),
                           textAlign: TextAlign.center,
                         ),
                       )
@@ -165,10 +173,10 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                             child: ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: Color(categoryColors[e.category] ?? 0xFF9E9E9E),
-                                child: Text(e.category.substring(0, 1), style: const TextStyle(color: Colors.white)),
+                                child: Text(AppStrings.categoryDisplay(e.category).substring(0, 1), style: const TextStyle(color: Colors.white)),
                               ),
-                              title: Text(e.note.isEmpty ? e.category : e.note),
-                              subtitle: Text('${e.category} • ${e.date.day}/${e.date.month}/${e.date.year} • ${e.paymentMethod}'),
+                              title: Text(e.note.isEmpty ? AppStrings.categoryDisplay(e.category) : e.note),
+                              subtitle: Text('${AppStrings.categoryDisplay(e.category)} • ${e.date.day}/${e.date.month}/${e.date.year} • ${AppStrings.paymentDisplay(e.paymentMethod)}'),
                               trailing: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -204,7 +212,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
           );
           if (added == true) _loadData();
         },
-        tooltip: 'إضافة مصروف',
+        tooltip: AppStrings.t('addExpense'),
         child: const Icon(Icons.add),
       ),
     );

@@ -1,5 +1,7 @@
 // شاشة إضافة / تعديل مصروف
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
 
@@ -78,7 +80,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   Widget build(BuildContext context) {
     final isEdit = widget.expense != null;
     return Scaffold(
-      appBar: AppBar(title: Text(isEdit ? 'تعديل مصروف' : 'إضافة مصروف')),
+      appBar: AppBar(
+        title: Text(isEdit ? AppStrings.t('editExpense') : AppStrings.t('addExpense')),
+        actions: const [LanguageToggleButton()],
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -87,31 +92,31 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             TextFormField(
               controller: _amountController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'المبلغ (£)',
+              decoration: InputDecoration(
+                labelText: AppStrings.t('amount'),
                 prefixText: '£ ',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'اكتب المبلغ';
+                if (v == null || v.trim().isEmpty) return AppStrings.t('enterAmount');
                 final n = double.tryParse(v.trim());
-                if (n == null || n <= 0) return 'اكتب مبلغاً صحيحاً أكبر من صفر';
+                if (n == null || n <= 0) return AppStrings.t('enterValidAmount');
                 return null;
               },
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _category,
-              decoration: const InputDecoration(labelText: 'الفئة', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: AppStrings.t('category'), border: const OutlineInputBorder()),
               items: expenseCategories
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                  .map((c) => DropdownMenuItem(value: c, child: Text(AppStrings.categoryDisplay(c))))
                   .toList(),
               onChanged: (v) => setState(() => _category = v!),
             ),
             const SizedBox(height: 16),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('التاريخ'),
+              title: Text(AppStrings.t('date')),
               subtitle: Text('${_date.day}/${_date.month}/${_date.year}'),
               trailing: const Icon(Icons.calendar_today),
               onTap: _pickDate,
@@ -119,19 +124,19 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
               value: _paymentMethod,
-              decoration: const InputDecoration(labelText: 'طريقة الدفع', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: AppStrings.t('paymentMethod'), border: const OutlineInputBorder()),
               items: paymentMethods
-                  .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                  .map((m) => DropdownMenuItem(value: m, child: Text(AppStrings.paymentDisplay(m))))
                   .toList(),
               onChanged: (v) => setState(() => _paymentMethod = v!),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _noteController,
-              decoration: const InputDecoration(
-                labelText: 'ملاحظة (اختياري)',
-                hintText: 'مثال: تسوق أسبوعي من تيسكو',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: AppStrings.t('noteOptional'),
+                hintText: AppStrings.t('noteHint'),
+                border: const OutlineInputBorder(),
               ),
               maxLines: 2,
             ),
@@ -139,7 +144,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             ElevatedButton(
               onPressed: _saving ? null : _save,
               style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-              child: Text(_saving ? 'جارٍ الحفظ...' : (isEdit ? 'حفظ التعديل' : 'حفظ المصروف')),
+              child: Text(_saving ? AppStrings.t('saving') : (isEdit ? AppStrings.t('saveChanges') : AppStrings.t('saveExpense'))),
             ),
           ],
         ),

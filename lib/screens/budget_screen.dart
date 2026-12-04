@@ -1,5 +1,7 @@
 // شاشة الميزانية الشهرية: إجمالية ولكل فئة
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
 
@@ -69,14 +71,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
         _loadData();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('اكتب مبلغاً صحيحاً أكبر من صفر')),
+          SnackBar(content: Text(AppStrings.t('enterValidAmount'))),
         );
       }
       return;
     }
     await DatabaseHelper.instance.setBudget(category, amount);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('تم حفظ الميزانية')),
+      SnackBar(content: Text(AppStrings.t('budgetSaved'))),
     );
     _loadData();
   }
@@ -100,7 +102,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 ),
                 Text(
                   budget == null
-                      ? 'المصروف: ${formatPounds(spentAmount)}'
+                      ? AppStrings.spentLabel(formatPounds(spentAmount))
                       : '${formatPounds(spentAmount)} / ${formatPounds(budget)}',
                   style: TextStyle(color: exceeded ? Colors.red : null, fontWeight: FontWeight.bold),
                 ),
@@ -114,9 +116,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 minHeight: 9,
               ),
             if (exceeded)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text('تنبيه: تجاوزت هذه الميزانية!', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(AppStrings.t('budgetExceeded'), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
               ),
             const SizedBox(height: 10),
             Row(
@@ -125,10 +127,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   child: TextField(
                     controller: controller,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'الميزانية الشهرية (£)',
+                    decoration: InputDecoration(
+                      labelText: AppStrings.t('monthlyBudgetField'),
                       prefixText: '£ ',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
@@ -136,7 +138,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: () => _saveBudget(category, controller.text),
-                  child: const Text('حفظ'),
+                  child: Text(AppStrings.t('save')),
                 ),
               ],
             ),
@@ -149,23 +151,26 @@ class _BudgetScreenState extends State<BudgetScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الميزانية الشهرية')),
+      appBar: AppBar(
+        title: Text(AppStrings.t('monthlyBudget')),
+        actions: const [LanguageToggleButton()],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text(
-                  'حدّد ميزانية لكل شهر، وسيظهر لك التقدم والتنبيه عند التجاوز.',
-                  style: TextStyle(color: Colors.grey),
+                Text(
+                  AppStrings.t('budgetIntro'),
+                  style: const TextStyle(color: Colors.grey),
                 ),
                 const SizedBox(height: 12),
-                _budgetRow('الميزانية الإجمالية للشهر', '__total__', _monthTotal),
+                _budgetRow(AppStrings.t('totalBudgetLabel'), '__total__', _monthTotal),
                 const SizedBox(height: 8),
-                const Text('ميزانية كل فئة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(AppStrings.t('budgetPerCategory'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
                 ...expenseCategories.map(
-                  (cat) => _budgetRow(cat, cat, _spent[cat] ?? 0),
+                  (cat) => _budgetRow(AppStrings.categoryDisplay(cat), cat, _spent[cat] ?? 0),
                 ),
               ],
             ),

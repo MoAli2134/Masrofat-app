@@ -1,5 +1,7 @@
 // شاشة الفواتير المتكررة (إيجار، كهرباء، غاز، إنترنت...)
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
 
@@ -66,7 +68,7 @@ class _BillsScreenState extends State<BillsScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: Text(bill == null ? 'إضافة فاتورة' : 'تعديل فاتورة'),
+        title: Text(bill == null ? AppStrings.t('addBill') : AppStrings.t('editBill')),
         content: Form(
           key: formKey,
           child: Column(
@@ -74,26 +76,26 @@ class _BillsScreenState extends State<BillsScreen> {
             children: [
               TextFormField(
                 controller: nameController,
-                decoration: const InputDecoration(labelText: 'اسم الفاتورة', hintText: 'مثال: إيجار، كهرباء، إنترنت'),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'اكتب اسم الفاتورة' : null,
+                decoration: InputDecoration(labelText: AppStrings.t('billName'), hintText: AppStrings.t('billNameHint')),
+                validator: (v) => (v == null || v.trim().isEmpty) ? AppStrings.t('enterBillName') : null,
               ),
               TextFormField(
                 controller: amountController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'المبلغ (£)', prefixText: '£ '),
+                decoration: InputDecoration(labelText: AppStrings.t('amount'), prefixText: '£ '),
                 validator: (v) {
                   final n = double.tryParse((v ?? '').trim());
-                  if (n == null || n <= 0) return 'اكتب مبلغاً صحيحاً';
+                  if (n == null || n <= 0) return AppStrings.t('enterValidAmountShort');
                   return null;
                 },
               ),
               TextFormField(
                 controller: dayController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'يوم الاستحقاق في الشهر (1-31)'),
+                decoration: InputDecoration(labelText: AppStrings.t('dueDay')),
                 validator: (v) {
                   final n = int.tryParse((v ?? '').trim());
-                  if (n == null || n < 1 || n > 31) return 'اكتب يوماً بين 1 و 31';
+                  if (n == null || n < 1 || n > 31) return AppStrings.t('enterDay');
                   return null;
                 },
               ),
@@ -101,12 +103,12 @@ class _BillsScreenState extends State<BillsScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
           ElevatedButton(
             onPressed: () {
               if (formKey.currentState!.validate()) Navigator.pop(context, true);
             },
-            child: const Text('حفظ'),
+            child: Text(AppStrings.t('save')),
           ),
         ],
       ),
@@ -132,13 +134,13 @@ class _BillsScreenState extends State<BillsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('حذف الفاتورة'),
-        content: Text('هل تريد حذف فاتورة "${bill.name}"؟'),
+        title: Text(AppStrings.t('deleteBill')),
+        content: Text(AppStrings.confirmDeleteBill(bill.name)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف', style: TextStyle(color: Colors.red)),
+            child: Text(AppStrings.t('delete'), style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -153,7 +155,10 @@ class _BillsScreenState extends State<BillsScreen> {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     return Scaffold(
-      appBar: AppBar(title: const Text('الفواتير المتكررة')),
+      appBar: AppBar(
+        title: Text(AppStrings.t('recurringBills')),
+        actions: const [LanguageToggleButton()],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Column(
@@ -167,15 +172,15 @@ class _BillsScreenState extends State<BillsScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
                           Column(children: [
-                            const Text('إجمالي الفواتير'),
+                            Text(AppStrings.t('totalBills')),
                             Text(formatPounds(_totalThisMonth), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                           ]),
                           Column(children: [
-                            const Text('المدفوع هذا الشهر'),
+                            Text(AppStrings.t('paidThisMonth')),
                             Text(formatPounds(_paidThisMonth), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.green)),
                           ]),
                           Column(children: [
-                            const Text('المتبقي'),
+                            Text(AppStrings.t('remaining')),
                             Text(formatPounds(_totalThisMonth - _paidThisMonth), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.orange)),
                           ]),
                         ],
@@ -185,9 +190,9 @@ class _BillsScreenState extends State<BillsScreen> {
                 ),
                 Expanded(
                   child: _bills.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Text(
-                            'لا توجد فواتير بعد.\nاضغط على زر + لإضافة فاتورة مثل الإيجار أو الكهرباء.',
+                            AppStrings.t('noBillsYet'),
                             textAlign: TextAlign.center,
                           ),
                         )
@@ -209,7 +214,7 @@ class _BillsScreenState extends State<BillsScreen> {
                                   style: TextStyle(decoration: paid ? TextDecoration.lineThrough : null),
                                 ),
                                 subtitle: Text(
-                                  'يوم ${b.dueDay} من كل شهر${overdue ? ' • متأخرة هذا الشهر' : ''}${paid ? ' • مدفوعة هذا الشهر' : ''}',
+                                  '${AppStrings.dueDayText(b.dueDay)}${overdue ? ' • ${AppStrings.t('overdue')}' : ''}${paid ? ' • ${AppStrings.t('paidSuffix')}' : ''}',
                                   style: TextStyle(color: overdue ? Colors.red : null),
                                 ),
                                 trailing: Row(
@@ -229,7 +234,7 @@ class _BillsScreenState extends State<BillsScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showBillDialog(),
-        tooltip: 'إضافة فاتورة',
+        tooltip: AppStrings.t('addBill'),
         child: const Icon(Icons.add),
       ),
     );

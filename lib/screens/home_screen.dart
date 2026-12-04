@@ -1,6 +1,8 @@
 // الشاشة الرئيسية: لوحة التحكم
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
+import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
 import 'add_expense_screen.dart';
@@ -50,11 +52,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = DateTime.now();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مصروفات البيت'),
+        title: Text(AppStrings.t('appTitle')),
         actions: [
+          const LanguageToggleButton(),
           IconButton(
             icon: const Icon(Icons.bar_chart),
-            tooltip: 'التقارير',
+            tooltip: AppStrings.t('reports'),
             onPressed: () async {
               await Navigator.push(
                 context,
@@ -65,7 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'تحديث',
+            tooltip: AppStrings.t('refresh'),
             onPressed: _loadData,
           ),
         ],
@@ -78,18 +81,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(
-                    monthNameArabic(now.year, now.month),
+                    AppStrings.monthName(now.year, now.month),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
-                        child: _summaryCard('مصروف الشهر', formatPounds(_monthTotal), Colors.blue),
+                        child: _summaryCard(AppStrings.t('monthSpent'), formatPounds(_monthTotal), Colors.blue),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _summaryCard('مصروف اليوم', formatPounds(_todayTotal), Colors.green),
+                        child: _summaryCard(AppStrings.t('todaySpent'), formatPounds(_todayTotal), Colors.green),
                       ),
                     ],
                   ),
@@ -104,7 +107,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text('ميزانية الشهر', style: TextStyle(fontWeight: FontWeight.bold)),
+                                Text(AppStrings.t('monthBudget'), style: const TextStyle(fontWeight: FontWeight.bold)),
                                 Text('${formatPounds(_monthTotal)} / ${formatPounds(_totalBudget!)}'),
                               ],
                             ),
@@ -119,8 +122,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 6),
                             Text(
                               _monthTotal > _totalBudget!
-                                  ? 'تجاوزت الميزانية بمبلغ ${formatPounds(_monthTotal - _totalBudget!)}'
-                                  : 'المتبقي من الميزانية: ${formatPounds(_totalBudget! - _monthTotal)}',
+                                  ? AppStrings.overBudgetBy(formatPounds(_monthTotal - _totalBudget!))
+                                  : AppStrings.budgetRemaining(formatPounds(_totalBudget! - _monthTotal)),
                               style: TextStyle(
                                 color: _monthTotal > _totalBudget! ? Colors.red : Colors.green,
                               ),
@@ -130,14 +133,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  const Text('المصروفات حسب الفئة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(AppStrings.t('expensesByCategory'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   if (_categoryTotals.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(20),
                         child: Text(
-                          'لا توجد مصروفات هذا الشهر بعد.\nاضغط على زر + لإضافة أول مصروف.',
+                          AppStrings.t('noExpensesThisMonth'),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -177,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   children: [
                                     Container(width: 14, height: 14, color: color),
                                     const SizedBox(width: 8),
-                                    Expanded(child: Text(e.key)),
+                                    Expanded(child: Text(AppStrings.categoryDisplay(e.key))),
                                     Text(formatPounds(e.value), style: const TextStyle(fontWeight: FontWeight.bold)),
                                   ],
                                 ),
@@ -188,13 +191,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  const Text('آخر المصروفات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(AppStrings.t('recentExpenses'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   if (_recent.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text('لا توجد مصروفات مسجلة بعد.', textAlign: TextAlign.center),
+                        padding: const EdgeInsets.all(20),
+                        child: Text(AppStrings.t('noExpensesYet'), textAlign: TextAlign.center),
                       ),
                     )
                   else
@@ -202,10 +205,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: ListTile(
                             leading: CircleAvatar(
                               backgroundColor: Color(categoryColors[e.category] ?? 0xFF9E9E9E),
-                              child: Text(e.category.substring(0, 1), style: const TextStyle(color: Colors.white)),
+                              child: Text(AppStrings.categoryDisplay(e.category).substring(0, 1), style: const TextStyle(color: Colors.white)),
                             ),
-                            title: Text(e.note.isEmpty ? e.category : e.note),
-                            subtitle: Text('${e.category} • ${e.date.day}/${e.date.month}/${e.date.year} • ${e.paymentMethod}'),
+                            title: Text(e.note.isEmpty ? AppStrings.categoryDisplay(e.category) : e.note),
+                            subtitle: Text('${AppStrings.categoryDisplay(e.category)} • ${e.date.day}/${e.date.month}/${e.date.year} • ${AppStrings.paymentDisplay(e.paymentMethod)}'),
                             trailing: Text(formatPounds(e.amount), style: const TextStyle(fontWeight: FontWeight.bold)),
                           ),
                         )),
@@ -220,7 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
           if (added == true) _loadData();
         },
-        tooltip: 'إضافة مصروف',
+        tooltip: AppStrings.t('addExpense'),
         child: const Icon(Icons.add),
       ),
     );
