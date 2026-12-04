@@ -68,13 +68,27 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       note: _noteController.text.trim(),
       paymentMethod: _paymentMethod,
     );
-    if (widget.expense == null) {
-      await DatabaseHelper.instance.insertExpense(expense);
-    } else {
-      await DatabaseHelper.instance.updateExpense(expense);
+    try {
+      if (widget.expense == null) {
+        await DatabaseHelper.instance.insertExpense(expense);
+      } else {
+        await DatabaseHelper.instance.updateExpense(expense);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.t('saveFailed'))),
+      );
+      return;
     }
     if (!mounted) return;
-    Navigator.pop(context, true);
+    // Pop the saved expense's month key so the Expenses list can jump
+    // to that month instead of the expense "disappearing".
+    Navigator.pop(
+      context,
+      '${_date.year}-${_date.month.toString().padLeft(2, '0')}',
+    );
   }
 
   @override

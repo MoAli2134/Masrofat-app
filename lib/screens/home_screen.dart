@@ -5,6 +5,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
+import '../services/refresh_service.dart';
 import 'add_expense_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -27,7 +28,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    RefreshService.instance.tick.addListener(_onRefreshTick);
     _loadData();
+  }
+
+  /// Reload when the tab becomes active again (data may have changed
+  /// on another tab). Scroll position is preserved.
+  void _onRefreshTick() => _loadData();
+
+  @override
+  void dispose() {
+    RefreshService.instance.tick.removeListener(_onRefreshTick);
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -62,7 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                MaterialPageRoute(builder: (_) => SettingsScreen()),
               );
             },
           ),
@@ -72,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () async {
               await Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const ReportsScreen()),
+                MaterialPageRoute(builder: (_) => ReportsScreen()),
               );
               _loadData();
             },
@@ -228,11 +240,12 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final added = await Navigator.push<bool>(
+          final result = await Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const AddExpenseScreen()),
+            MaterialPageRoute(builder: (_) => AddExpenseScreen()),
           );
-          if (added == true) _loadData();
+          // AddExpenseScreen pops the saved expense's month key.
+          if (result != null) _loadData();
         },
         tooltip: AppStrings.t('addExpense'),
         child: const Icon(Icons.add),

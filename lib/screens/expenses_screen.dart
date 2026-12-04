@@ -4,6 +4,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
+import '../services/refresh_service.dart';
 import 'add_expense_screen.dart';
 
 class ExpensesScreen extends StatefulWidget {
@@ -23,7 +24,18 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
   @override
   void initState() {
     super.initState();
+    RefreshService.instance.tick.addListener(_onRefreshTick);
     _loadData();
+  }
+
+  /// Reload when the tab becomes active again (data may have changed
+  /// on another tab). Month, filter and search text are preserved.
+  void _onRefreshTick() => _loadData();
+
+  @override
+  void dispose() {
+    RefreshService.instance.tick.removeListener(_onRefreshTick);
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -40,7 +52,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       if (_categoryFilter != 'الكل' && e.category != _categoryFilter) return false;
       if (_search.isNotEmpty &&
           !e.note.toLowerCase().contains(_search.toLowerCase()) &&
-          !e.category.contains(_search)) {
+          !AppStrings.categoryDisplay(e.category)
+              .toLowerCase()
+              .contains(_search.toLowerCase())) {
         return false;
       }
       return true;
@@ -64,6 +78,35 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       _loading = true;
     });
     _loadData();
+  }
+
+  /// Handles the value popped from AddExpenseScreen: the saved expense's
+  /// month key (yyyy-MM). The list jumps to that month so an expense
+  /// dated in another month never "disappears"; if it is a different
+  /// month from the one shown, a SnackBar names the month it went to.
+  void _handleSaveResult(Object? result) {
+    if (result is String) {
+      final changed = result != _monthKey;
+      if (changed) {
+        final parts = result.split('-');
+        final year = int.parse(parts[0]);
+        final month = int.parse(parts[1]);
+        setState(() => _monthKey = result);
+        _loadData();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppStrings.t('savedInMonth',
+                  {'month': AppStrings.monthName(year, month)})),
+            ),
+          );
+        }
+      } else {
+        _loadData();
+      }
+    } else if (result == true) {
+      _loadData();
+    }
   }
 
   Future<void> _confirmDelete(Expense e) async {
@@ -184,11 +227,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
                                   IconButton(
                                     icon: const Icon(Icons.edit, size: 20),
                                     onPressed: () async {
-                                      final changed = await Navigator.push<bool>(
+                                      final result = await Navigator.push(
                                         context,
                                         MaterialPageRoute(builder: (_) => AddExpenseScreen(expense: e)),
                                       );
-                                      if (changed == true) _loadData();
+                                      _handleSaveResult(result);
                                     },
                                   ),
                                   IconButton(
@@ -206,11 +249,11 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () async {
-          final added = await Navigator.push<bool>(
+          final result = await Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const AddExpenseScreen()),
+            MaterialPageRoute(builder: (_) => AddExpenseScreen()),
           );
-          if (added == true) _loadData();
+          _handleSaveResult(result);
         },
         tooltip: AppStrings.t('addExpense'),
         child: const Icon(Icons.add),

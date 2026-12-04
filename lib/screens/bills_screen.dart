@@ -4,6 +4,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
+import '../services/refresh_service.dart';
 import '../widgets/rename_dialog.dart';
 
 class BillsScreen extends StatefulWidget {
@@ -22,7 +23,17 @@ class _BillsScreenState extends State<BillsScreen> {
   @override
   void initState() {
     super.initState();
+    RefreshService.instance.tick.addListener(_onRefreshTick);
     _loadData();
+  }
+
+  /// Reload when the tab becomes active again.
+  void _onRefreshTick() => _loadData();
+
+  @override
+  void dispose() {
+    RefreshService.instance.tick.removeListener(_onRefreshTick);
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -59,7 +70,8 @@ class _BillsScreenState extends State<BillsScreen> {
   Future<void> _renameBillType(String typeKey) async {
     final custom =
         _customBillTypes.where((t) => t.key == typeKey).toList();
-    final names = custom.isNotEmpty
+    final isCustom = custom.isNotEmpty;
+    final names = isCustom
         ? (ar: custom.first.nameAr, en: custom.first.nameEn)
         : AppStrings.billTypeNames(typeKey, overrides: _overrides);
     final renamed = await showRenameDialog(
@@ -67,9 +79,26 @@ class _BillsScreenState extends State<BillsScreen> {
       title: AppStrings.t('renameBillType'),
       initialAr: names.ar,
       initialEn: names.en,
+      showDelete: isCustom,
+      showReset: !isCustom &&
+          _overrides.containsKey('bill_type:$typeKey'),
     );
     if (renamed == null) return;
-    if (custom.isNotEmpty) {
+    if (renamed.deleteRequested) {
+      await _deleteBillType(typeKey);
+      return;
+    }
+    if (renamed.resetRequested) {
+      await DatabaseHelper.instance
+          .deleteNameOverride('bill_type', typeKey);
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.t('nameReset'))),
+      );
+      return;
+    }
+    if (isCustom) {
       await DatabaseHelper.instance.updateCustomBillType(
         custom.first.copyWith(nameAr: renamed.ar, nameEn: renamed.en),
       );
@@ -85,6 +114,39 @@ class _BillsScreenState extends State<BillsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(AppStrings.t('renamed'))),
+    );
+  }
+
+  /// Deletes a custom bill type (with confirmation). Bills that used
+  /// it are reassigned to 'other' in the database, so none is left
+  /// pointing at a deleted type.
+  Future<void> _deleteBillType(String typeKey) async {
+    final display =
+        AppStrings.billTypeDisplay(typeKey, customTypes: _customBillTypes, overrides: _overrides);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(AppStrings.t('deleteBillType')),
+        content: Text(
+            AppStrings.t('confirmDeleteBillType', {'name': display})),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(AppStrings.t('cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(AppStrings.t('delete'),
+                style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await DatabaseHelper.instance.deleteCustomBillType(typeKey);
+    await _loadData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.t('deleted'))),
     );
   }
 
@@ -221,6 +283,13 @@ class _BillsScreenState extends State<BillsScreen> {
                             '${o.kind}:${o.key}': o,
                         };
                         _customBillTypes = types;
+                        // The type may have been deleted from the rename
+                        // dialog; fall back to 'other' so the dropdown
+                        // never holds a value that no longer exists.
+                        if (!billTypes.contains(type) &&
+                            !types.any((t) => t.key == type)) {
+                          type = 'other';
+                        }
                       });
                     },
                   ),
@@ -368,7 +437,16 @@ class _BillsScreenState extends State<BillsScreen> {
                           itemBuilder: (_, i) {
                             final b = _bills[i];
                             final paid = b.paidThisMonth;
-                            final overdue = !paid && now.day > b.dueDay;
+                            // Clamp the due day to this month's last day,
+                            // so a bill due on the 29th-31st is flagged
+                            // overdue correctly in short months.
+                            final lastDay = DateTime(
+                                    now.year, now.month + 1, 0)
+                                .day;
+                            final effectiveDueDay =
+                                b.dueDay.clamp(1, lastDay);
+                            final overdue =
+                                !paid && now.day > effectiveDueDay;
                             return Card(
                               margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                               child: ListTile(

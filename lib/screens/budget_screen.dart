@@ -4,6 +4,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
+import '../services/refresh_service.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -23,11 +24,18 @@ class _BudgetScreenState extends State<BudgetScreen> {
   @override
   void initState() {
     super.initState();
+    RefreshService.instance.tick.addListener(_onRefreshTick);
     _loadData();
   }
 
+  /// Reload when the tab becomes active again (spending may have changed
+  /// on another tab). Typed budget values are preserved: _controllerFor
+  /// only fills a field that is still empty.
+  void _onRefreshTick() => _loadData();
+
   @override
   void dispose() {
+    RefreshService.instance.tick.removeListener(_onRefreshTick);
     for (final c in _controllers.values) {
       c.dispose();
     }
@@ -58,9 +66,20 @@ class _BudgetScreenState extends State<BudgetScreen> {
     _controllers.putIfAbsent(key, () => TextEditingController());
     final c = _controllers[key]!;
     if (c.text.isEmpty && value != null) {
-      c.text = value.toStringAsFixed(0);
+      c.text = _formatBudgetAmount(value);
     }
     return c;
+  }
+
+  /// Budget amount with up to 2 decimals, trailing zeros stripped
+  /// (99.50 -> "99.5", 100 -> "100") so the field never shows a value
+  /// rounded up from the one actually saved.
+  static String _formatBudgetAmount(double value) {
+    var text = value.toStringAsFixed(2);
+    if (text.contains('.')) {
+      text = text.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+    }
+    return text;
   }
 
   Future<void> _saveBudget(String category, String text) async {
@@ -77,6 +96,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
       return;
     }
     await DatabaseHelper.instance.setBudget(category, amount);
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(AppStrings.t('budgetSaved'))),
     );

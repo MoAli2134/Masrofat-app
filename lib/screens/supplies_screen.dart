@@ -8,6 +8,7 @@ import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../models/supply_catalog.dart';
 import '../services/database_helper.dart';
+import '../services/refresh_service.dart';
 import '../widgets/rename_dialog.dart';
 import '../widgets/voice_mic_button.dart';
 
@@ -28,7 +29,17 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
   @override
   void initState() {
     super.initState();
+    RefreshService.instance.tick.addListener(_onRefreshTick);
     _loadData();
+  }
+
+  /// Reload when the tab becomes active again.
+  void _onRefreshTick() => _loadData();
+
+  @override
+  void dispose() {
+    RefreshService.instance.tick.removeListener(_onRefreshTick);
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -93,17 +104,35 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
 
   Future<void> _renameSection(String sectionKey) async {
     final names = _sectionNames(sectionKey);
+    final custom = _customSections
+        .where((s) => s.key == sectionKey)
+        .toList();
+    final isCustom = custom.isNotEmpty;
     final renamed = await showRenameDialog(
       context,
       title: AppStrings.t('renameSection'),
       initialAr: names.ar,
       initialEn: names.en,
+      showDelete: isCustom,
+      showReset: !isCustom &&
+          _overrides.containsKey('section:$sectionKey'),
     );
     if (renamed == null) return;
-    final custom = _customSections
-        .where((s) => s.key == sectionKey)
-        .toList();
-    if (custom.isNotEmpty) {
+    if (renamed.deleteRequested) {
+      await _deleteSection(sectionKey);
+      return;
+    }
+    if (renamed.resetRequested) {
+      await DatabaseHelper.instance
+          .deleteNameOverride('section', sectionKey);
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.t('nameReset'))),
+      );
+      return;
+    }
+    if (isCustom) {
       await DatabaseHelper.instance.updateCustomSupplySection(
         custom.first.copyWith(nameAr: renamed.ar, nameEn: renamed.en),
       );
@@ -119,6 +148,37 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(AppStrings.t('renamed'))),
+    );
+  }
+
+  /// Deletes a custom section (with confirmation). Its supply items
+  /// are reassigned to 'other' in the database, so none is lost.
+  Future<void> _deleteSection(String sectionKey) async {
+    final display = _sectionDisplay(sectionKey);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(AppStrings.t('deleteSection')),
+        content: Text(
+            AppStrings.t('confirmDeleteSection', {'name': display})),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(AppStrings.t('cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(AppStrings.t('delete'),
+                style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await DatabaseHelper.instance.deleteCustomSupplySection(sectionKey);
+    await _loadData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.t('deleted'))),
     );
   }
 
@@ -154,10 +214,35 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       title: AppStrings.t('renameItem'),
       initialAr: names.ar,
       initialEn: names.en,
+      showDelete: isCustom,
+      showReset: !isCustom &&
+          _overrides.containsKey(
+              'supply_item:${item.sectionKey}:${item.itemKey}'),
     );
     if (renamed == null) return;
+    if (renamed.deleteRequested) {
+      await _deleteCustomItem(item);
+      return;
+    }
+    if (renamed.resetRequested) {
+      await DatabaseHelper.instance.deleteNameOverride(
+          'supply_item', '${item.sectionKey}:${item.itemKey}');
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.t('nameReset'))),
+      );
+      return;
+    }
     if (isCustom) {
-      final current = _customItems.firstWhere((i) => i.id == item.customId);
+      CustomSupplyItem? current;
+      for (final i in _customItems) {
+        if (i.id == item.customId) {
+          current = i;
+          break;
+        }
+      }
+      if (current == null) return;
       await DatabaseHelper.instance.updateCustomSupplyItem(
         current.copyWith(nameAr: renamed.ar, nameEn: renamed.en),
       );
@@ -176,8 +261,57 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
     );
   }
 
-  List<SupplyItem> _itemsForSection(String key) =>
-      _items.where((i) => _normalizeCategory(i.category) == key).toList();
+  /// Deletes a custom pickable item (with confirmation).
+  Future<void> _deleteCustomItem(
+      ({
+        String display,
+        String sectionKey,
+        String itemKey,
+        int? customId,
+        String ar,
+        String en
+      }) item) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text(AppStrings.t('deleteItem')),
+        content: Text(
+            AppStrings.t('confirmDeleteItem', {'name': item.display})),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(AppStrings.t('cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(AppStrings.t('delete'),
+                style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await DatabaseHelper.instance
+        .deleteCustomSupplyItem(item.customId!);
+    await _loadData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.t('deleted'))),
+    );
+  }
+
+  List<SupplyItem> _itemsForSection(String key) {
+    final knownKeys = _allSections.map((s) => s.key).toSet();
+    return _items.where((i) {
+      final category = _normalizeCategory(i.category);
+      if (category == key) return true;
+      // Fallback group: items whose section key is not in any known
+      // section (e.g. a section deleted before reassignment existed)
+      // are shown under "Other" instead of vanishing, while still
+      // being counted in the remaining total.
+      if (key == 'other' && !knownKeys.contains(category)) return true;
+      return false;
+    }).toList();
+  }
 
   double get _remainingTotal {
     double total = 0;
@@ -425,7 +559,16 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                         onPressed: () async {
                           await _renameSection(category);
                           await refreshCustom();
-                          setDialogState(() {});
+                          setDialogState(() {
+                            // The section may have been deleted from the
+                            // rename dialog; fall back to the first
+                            // section so the dropdown never holds a
+                            // value that no longer exists.
+                            if (!_allSections
+                                .any((s) => s.key == category)) {
+                              category = supplyCategories.first;
+                            }
+                          });
                         },
                       ),
                     ),
@@ -618,9 +761,11 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
           if (_purchasedCount > 0)
             TextButton.icon(
               onPressed: _clearPurchased,
-              icon: const Icon(Icons.delete_sweep, color: Colors.white),
+              icon: Icon(Icons.delete_sweep,
+                  color: Theme.of(context).colorScheme.onSurface),
               label: Text(AppStrings.t('clearPurchased'),
-                  style: const TextStyle(color: Colors.white)),
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface)),
             ),
         ],
       ),
@@ -694,6 +839,18 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                                         onPressed: () =>
                                             _renameSection(section.key),
                                       ),
+                                      // Custom sections can be deleted;
+                                      // preset sections cannot.
+                                      if (_customSections.any(
+                                          (s) => s.key == section.key))
+                                        IconButton(
+                                          icon: const Icon(Icons.delete,
+                                              size: 18, color: Colors.red),
+                                          tooltip: AppStrings.t(
+                                              'deleteSection'),
+                                          onPressed: () =>
+                                              _deleteSection(section.key),
+                                        ),
                                     ],
                                   ),
                                 ),
