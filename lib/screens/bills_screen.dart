@@ -4,6 +4,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
+import '../widgets/rename_dialog.dart';
 
 class BillsScreen extends StatefulWidget {
   const BillsScreen({super.key});
@@ -14,6 +15,8 @@ class BillsScreen extends StatefulWidget {
 
 class _BillsScreenState extends State<BillsScreen> {
   List<Bill> _bills = [];
+  List<CustomBillType> _customBillTypes = [];
+  Map<String, NameOverride> _overrides = {};
   bool _loading = true;
 
   @override
@@ -24,11 +27,65 @@ class _BillsScreenState extends State<BillsScreen> {
 
   Future<void> _loadData() async {
     final list = await DatabaseHelper.instance.getAllBills();
+    final types = await DatabaseHelper.instance.getAllCustomBillTypes();
+    final overrides = await DatabaseHelper.instance.getNameOverrides();
     if (!mounted) return;
     setState(() {
       _bills = list;
+      _customBillTypes = types;
+      _overrides = {
+        for (final o in overrides) '${o.kind}:${o.key}': o,
+      };
       _loading = false;
     });
+  }
+
+  List<({String key, String Function() display})> get _allBillTypes {
+    return [
+      for (final t in billTypes)
+        (
+          key: t,
+          display: () =>
+              AppStrings.billTypeDisplay(t, overrides: _overrides),
+        ),
+      for (final t in _customBillTypes)
+        (
+          key: t.key,
+          display: () => t.displayName(AppStrings.isArabic),
+        ),
+    ];
+  }
+
+  Future<void> _renameBillType(String typeKey) async {
+    final custom =
+        _customBillTypes.where((t) => t.key == typeKey).toList();
+    final names = custom.isNotEmpty
+        ? (ar: custom.first.nameAr, en: custom.first.nameEn)
+        : AppStrings.billTypeNames(typeKey, overrides: _overrides);
+    final renamed = await showRenameDialog(
+      context,
+      title: AppStrings.t('renameBillType'),
+      initialAr: names.ar,
+      initialEn: names.en,
+    );
+    if (renamed == null) return;
+    if (custom.isNotEmpty) {
+      await DatabaseHelper.instance.updateCustomBillType(
+        custom.first.copyWith(nameAr: renamed.ar, nameEn: renamed.en),
+      );
+    } else {
+      await DatabaseHelper.instance.setNameOverride(NameOverride(
+        kind: 'bill_type',
+        key: typeKey,
+        nameAr: renamed.ar,
+        nameEn: renamed.en,
+      ));
+    }
+    await _loadData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppStrings.t('renamed'))),
+    );
   }
 
   double get _totalThisMonth {
@@ -56,6 +113,60 @@ class _BillsScreenState extends State<BillsScreen> {
     _loadData();
   }
 
+  Future<String?> _showAddCustomBillTypeDialog(BuildContext parentContext) async {
+    final arController = TextEditingController();
+    final enController = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final saved = await showDialog<bool>(
+      context: parentContext,
+      builder: (ctx) => AlertDialog(
+        title: Text(AppStrings.t('addCustomBillType')),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: arController,
+                decoration: InputDecoration(
+                    labelText: AppStrings.t('billTypeNameAr')),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? AppStrings.t('enterTypeName')
+                    : null,
+              ),
+              TextFormField(
+                controller: enController,
+                decoration: InputDecoration(
+                    labelText: AppStrings.t('billTypeNameEn')),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(AppStrings.t('cancel'))),
+          ElevatedButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(ctx, true);
+              }
+            },
+            child: Text(AppStrings.t('add')),
+          ),
+        ],
+      ),
+    );
+    if (saved != true) return null;
+    final key = 'custom_${DateTime.now().millisecondsSinceEpoch}';
+    await DatabaseHelper.instance.insertCustomBillType(CustomBillType(
+      key: key,
+      nameAr: arController.text.trim(),
+      nameEn: enController.text.trim(),
+    ));
+    return key;
+  }
+
   Future<void> _showBillDialog({Bill? bill}) async {
     final nameController = TextEditingController(text: bill?.name ?? '');
     final amountController = TextEditingController(
@@ -64,53 +175,108 @@ class _BillsScreenState extends State<BillsScreen> {
     final dayController = TextEditingController(
       text: bill == null ? '1' : bill.dueDay.toString(),
     );
+    String type = bill?.type ?? 'other';
+    if (!billTypes.contains(type) &&
+        !_customBillTypes.any((t) => t.key == type)) {
+      type = 'other';
+    }
     final formKey = GlobalKey<FormState>();
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: Text(bill == null ? AppStrings.t('addBill') : AppStrings.t('editBill')),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: nameController,
-                decoration: InputDecoration(labelText: AppStrings.t('billName'), hintText: AppStrings.t('billNameHint')),
-                validator: (v) => (v == null || v.trim().isEmpty) ? AppStrings.t('enterBillName') : null,
-              ),
-              TextFormField(
-                controller: amountController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(labelText: AppStrings.t('amount'), prefixText: '£ '),
-                validator: (v) {
-                  final n = double.tryParse((v ?? '').trim());
-                  if (n == null || n <= 0) return AppStrings.t('enterValidAmountShort');
-                  return null;
-                },
-              ),
-              TextFormField(
-                controller: dayController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: AppStrings.t('dueDay')),
-                validator: (v) {
-                  final n = int.tryParse((v ?? '').trim());
-                  if (n == null || n < 1 || n > 31) return AppStrings.t('enterDay');
-                  return null;
-                },
-              ),
-            ],
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(bill == null ? AppStrings.t('addBill') : AppStrings.t('editBill')),
+          content: Form(
+            key: formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameController,
+                  decoration: InputDecoration(labelText: AppStrings.t('billName'), hintText: AppStrings.t('billNameHint')),
+                  validator: (v) => (v == null || v.trim().isEmpty) ? AppStrings.t('enterBillName') : null,
+                ),
+                DropdownButtonFormField<String>(
+                  value: type,
+                  decoration: InputDecoration(labelText: AppStrings.t('billType')),
+                  items: _allBillTypes
+                      .map((t) => DropdownMenuItem(value: t.key, child: Text(t.display())))
+                      .toList(),
+                  onChanged: (v) => setDialogState(() => type = v!),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.edit, size: 18),
+                    label: Text(AppStrings.t('renameBillType')),
+                    onPressed: () async {
+                      await _renameBillType(type);
+                      final overrides = await DatabaseHelper.instance
+                          .getNameOverrides();
+                      final types = await DatabaseHelper.instance
+                          .getAllCustomBillTypes();
+                      setDialogState(() {
+                        _overrides = {
+                          for (final o in overrides)
+                            '${o.kind}:${o.key}': o,
+                        };
+                        _customBillTypes = types;
+                      });
+                    },
+                  ),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(AppStrings.t('addCustomBillType')),
+                    onPressed: () async {
+                      final newKey =
+                          await _showAddCustomBillTypeDialog(ctx);
+                      if (newKey != null) {
+                        final types = await DatabaseHelper.instance
+                            .getAllCustomBillTypes();
+                        setDialogState(() {
+                          _customBillTypes = types;
+                          type = newKey;
+                        });
+                      }
+                    },
+                  ),
+                ),
+                TextFormField(
+                  controller: amountController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: AppStrings.t('amount'), prefixText: '£ '),
+                  validator: (v) {
+                    final n = double.tryParse((v ?? '').trim());
+                    if (n == null || n <= 0) return AppStrings.t('enterValidAmountShort');
+                    return null;
+                  },
+                ),
+                TextFormField(
+                  controller: dayController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(labelText: AppStrings.t('dueDay')),
+                  validator: (v) {
+                    final n = int.tryParse((v ?? '').trim());
+                    if (n == null || n < 1 || n > 31) return AppStrings.t('enterDay');
+                    return null;
+                  },
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
+            ElevatedButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) Navigator.pop(context, true);
+              },
+              child: Text(AppStrings.t('save')),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) Navigator.pop(context, true);
-            },
-            child: Text(AppStrings.t('save')),
-          ),
-        ],
       ),
     );
     if (saved != true) return;
@@ -121,6 +287,7 @@ class _BillsScreenState extends State<BillsScreen> {
       dueDay: int.parse(dayController.text.trim()),
       isPaid: bill?.isPaid ?? false,
       paidMonth: bill?.paidMonth ?? '',
+      type: type,
     );
     if (bill == null) {
       await DatabaseHelper.instance.insertBill(newBill);
@@ -214,7 +381,7 @@ class _BillsScreenState extends State<BillsScreen> {
                                   style: TextStyle(decoration: paid ? TextDecoration.lineThrough : null),
                                 ),
                                 subtitle: Text(
-                                  '${AppStrings.dueDayText(b.dueDay)}${overdue ? ' • ${AppStrings.t('overdue')}' : ''}${paid ? ' • ${AppStrings.t('paidSuffix')}' : ''}',
+                                  '${AppStrings.billTypeDisplay(b.type, customTypes: _customBillTypes, overrides: _overrides)} • ${AppStrings.dueDayText(b.dueDay)}${overdue ? ' • ${AppStrings.t('overdue')}' : ''}${paid ? ' • ${AppStrings.t('paidSuffix')}' : ''}',
                                   style: TextStyle(color: overdue ? Colors.red : null),
                                 ),
                                 trailing: Row(

@@ -4,6 +4,7 @@ import '../l10n/app_strings.dart';
 import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
+import '../widgets/voice_mic_button.dart';
 
 class AddExpenseScreen extends StatefulWidget {
   final Expense? expense; // إذا كان موجوداً فهي عملية تعديل
@@ -137,6 +138,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                 labelText: AppStrings.t('noteOptional'),
                 hintText: AppStrings.t('noteHint'),
                 border: const OutlineInputBorder(),
+                suffixIcon: VoiceMicButton(controller: _noteController),
               ),
               maxLines: 2,
             ),
