@@ -249,6 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fabHome',
         onPressed: () async {
           final result = await Navigator.push(
             context,

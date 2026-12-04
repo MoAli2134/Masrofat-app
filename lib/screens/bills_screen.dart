@@ -260,9 +260,13 @@ class _BillsScreenState extends State<BillsScreen> {
                 ),
                 DropdownButtonFormField<String>(
                   value: type,
+                  isExpanded: true,
                   decoration: InputDecoration(labelText: AppStrings.t('billType')),
                   items: _allBillTypes
-                      .map((t) => DropdownMenuItem(value: t.key, child: Text(t.display())))
+                      .map((t) => DropdownMenuItem(
+                          value: t.key,
+                          child: Text(t.display(),
+                              overflow: TextOverflow.ellipsis)))
                       .toList(),
                   onChanged: (v) => setDialogState(() => type = v!),
                 ),
@@ -507,6 +511,7 @@ class _BillsScreenState extends State<BillsScreen> {
               ],
             ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fabBills',
         onPressed: () => _showBillDialog(),
         tooltip: AppStrings.t('addBill'),
         child: const Icon(Icons.add),

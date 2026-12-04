@@ -147,36 +147,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: _accents.map((a) {
                       final isSelected = a.key == selected;
-                      return InkWell(
-                        onTap: () => ThemeService.instance.setAccent(a.key),
-                        borderRadius: BorderRadius.circular(28),
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                color: a.color,
-                                shape: BoxShape.circle,
-                                border: isSelected
-                                    ? Border.all(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface,
-                                        width: 3,
-                                      )
+                      return Expanded(
+                        child: InkWell(
+                          onTap: () => ThemeService.instance.setAccent(a.key),
+                          borderRadius: BorderRadius.circular(28),
+                          child: Column(
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: a.color,
+                                  shape: BoxShape.circle,
+                                  border: isSelected
+                                      ? Border.all(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                          width: 3,
+                                        )
+                                      : null,
+                                ),
+                                child: isSelected
+                                    ? const Icon(Icons.check, color: Colors.white)
                                     : null,
                               ),
-                              child: isSelected
-                                  ? const Icon(Icons.check, color: Colors.white)
-                                  : null,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              AppStrings.t(a.labelKey),
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                          ],
+                              const SizedBox(height: 6),
+                              Text(
+                                AppStrings.t(a.labelKey),
+                                style: const TextStyle(fontSize: 12),
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     }).toList(),

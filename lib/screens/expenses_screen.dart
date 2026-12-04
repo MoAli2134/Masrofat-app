@@ -196,8 +196,17 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(AppStrings.expenseCount(_filtered.length)),
-                Text('${AppStrings.t('total')}: ${formatPounds(_filteredTotal)}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                Flexible(
+                  child: Text(AppStrings.expenseCount(_filtered.length),
+                      overflow: TextOverflow.ellipsis),
+                ),
+                Flexible(
+                  child: Text(
+                      '${AppStrings.t('total')}: ${formatPounds(_filteredTotal)}',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.bold, fontSize: 16)),
+                ),
               ],
             ),
           ),
@@ -257,6 +266,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fabExpenses',
         onPressed: () async {
           final result = await Navigator.push(
             context,

@@ -542,11 +542,14 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                     ),
                     DropdownButtonFormField<String>(
                       value: category,
+                      isExpanded: true,
                       decoration: InputDecoration(
                           labelText: AppStrings.t('section')),
                       items: _allSections
                           .map((s) => DropdownMenuItem(
-                              value: s.key, child: Text(s.display())))
+                              value: s.key,
+                              child: Text(s.display(),
+                                  overflow: TextOverflow.ellipsis)))
                           .toList(),
                       onChanged: (v) =>
                           setDialogState(() => category = v!),
@@ -769,13 +772,11 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
         actions: [
           const LanguageToggleButton(),
           if (_purchasedCount > 0)
-            TextButton.icon(
+            IconButton(
               onPressed: _clearPurchased,
+              tooltip: AppStrings.t('clearPurchased'),
               icon: Icon(Icons.delete_sweep,
                   color: Theme.of(context).colorScheme.onSurface),
-              label: Text(AppStrings.t('clearPurchased'),
-                  style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface)),
             ),
         ],
       ),
@@ -880,6 +881,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
               ],
             ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'fabSupplies',
         onPressed: _showAddDialog,
         tooltip: AppStrings.t('addItem'),
         child: const Icon(Icons.add),
