@@ -14,6 +14,7 @@ import 'screens/budget_screen.dart';
 import 'screens/bills_screen.dart';
 import 'screens/supplies_screen.dart';
 import 'services/icon_service.dart';
+import 'services/refresh_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,7 +65,7 @@ class MasrofatApp extends StatelessWidget {
             fontFamily: null,
           ),
           themeMode: ThemeService.instance.themeMode.value,
-          home: const MainNavigation(),
+          home: MainNavigation(),
         );
       },
     );
@@ -81,24 +82,32 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _index = 0;
 
-  static const List<Widget> _pages = [
-    HomeScreen(),
-    ExpensesScreen(),
-    BudgetScreen(),
-    BillsScreen(),
-    SuppliesScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    // تُبنى الصفحات من جديد عند كل إعادة بناء، حتى تعيد كل شاشة
+    // قراءة اللغة الحالية عبر AppStrings.t عند تبديل اللغة.
+    // العناصر (State) نفسها تُحفَظ لأن النوع والموقع في الشجرة
+    // لم يتغيّرا، فيبقى التبويب المفتوح وبياناته كما هي.
+    final pages = <Widget>[
+      HomeScreen(),
+      ExpensesScreen(),
+      BudgetScreen(),
+      BillsScreen(),
+      SuppliesScreen(),
+    ];
     return Scaffold(
-      body: IndexedStack(index: _index, children: _pages),
+      body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _index,
         type: BottomNavigationBarType.fixed,
         selectedItemColor: Theme.of(context).colorScheme.primary,
         unselectedItemColor: Colors.grey,
-        onTap: (i) => setState(() => _index = i),
+        onTap: (i) {
+          setState(() => _index = i);
+          // The newly selected tab reloads its data from the database,
+          // so totals edited on another tab are never stale.
+          RefreshService.instance.requestRefresh();
+        },
         items: [
           BottomNavigationBarItem(
               icon: const Icon(Icons.home),
