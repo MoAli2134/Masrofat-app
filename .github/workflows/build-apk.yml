@@ -31,6 +31,14 @@ jobs:
           keyAlias=${{ secrets.KEY_ALIAS }}
           storeFile=release.keystore
           EOF
+      # Diagnostic: prove the decoded keystore is the right file.
+      # Only the file size, its SHA-256 and the key alias are printed;
+      # no secret value is ever printed (GitHub also masks secrets).
+      - name: Verify release keystore
+        run: |
+          ls -l android/app/release.keystore
+          sha256sum android/app/release.keystore
+          keytool -list -keystore android/app/release.keystore -storepass "${{ secrets.KEYSTORE_PASSWORD }}" || echo "KEYSTORE LIST FAILED"
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
