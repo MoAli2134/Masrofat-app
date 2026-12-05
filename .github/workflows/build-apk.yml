@@ -15,6 +15,10 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.5'
+      # ML Kit needs compileSdk 35; make sure the platform is installed
+      # (no-op if the runner image already ships it).
+      - name: Install Android SDK 35
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
