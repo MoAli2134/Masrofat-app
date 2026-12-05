@@ -44,10 +44,8 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
 
   Future<void> _loadData() async {
     final list = await DatabaseHelper.instance.getAllSupplies();
-    final sections =
-        await DatabaseHelper.instance.getAllCustomSupplySections();
-    final customItems =
-        await DatabaseHelper.instance.getAllCustomSupplyItems();
+    final sections = await DatabaseHelper.instance.getAllCustomSupplySections();
+    final customItems = await DatabaseHelper.instance.getAllCustomSupplyItems();
     final overrides = await DatabaseHelper.instance.getNameOverrides();
     if (!mounted) return;
     setState(() {
@@ -74,8 +72,8 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       for (final s in presetSupplySections)
         (
           key: s.key,
-          display: () => AppStrings.supplySectionDisplay(s.key,
-              overrides: _overrides),
+          display: () =>
+              AppStrings.supplySectionDisplay(s.key, overrides: _overrides),
         ),
       for (final s in _customSections)
         (
@@ -104,9 +102,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
 
   Future<void> _renameSection(String sectionKey) async {
     final names = _sectionNames(sectionKey);
-    final custom = _customSections
-        .where((s) => s.key == sectionKey)
-        .toList();
+    final custom = _customSections.where((s) => s.key == sectionKey).toList();
     final isCustom = custom.isNotEmpty;
     final renamed = await showRenameDialog(
       context,
@@ -114,8 +110,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       initialAr: names.ar,
       initialEn: names.en,
       showDelete: isCustom,
-      showReset: !isCustom &&
-          _overrides.containsKey('section:$sectionKey'),
+      showReset: !isCustom && _overrides.containsKey('section:$sectionKey'),
     );
     if (renamed == null) return;
     if (renamed.deleteRequested) {
@@ -123,8 +118,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       return;
     }
     if (renamed.resetRequested) {
-      await DatabaseHelper.instance
-          .deleteNameOverride('section', sectionKey);
+      await DatabaseHelper.instance.deleteNameOverride('section', sectionKey);
       await _loadData();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -159,8 +153,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: Text(AppStrings.t('deleteSection')),
-        content: Text(
-            AppStrings.t('confirmDeleteSection', {'name': display})),
+        content: Text(AppStrings.t('confirmDeleteSection', {'name': display})),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -183,8 +176,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
   }
 
   /// الاسم الحالي لعنصر جاهز أو مخصص باللغتين
-  ({String ar, String en}) _presetItemNames(
-      String sectionKey, String itemKey) {
+  ({String ar, String en}) _presetItemNames(String sectionKey, String itemKey) {
     final override = _overrides['supply_item:$sectionKey:$itemKey'];
     if (override != null) return (ar: override.nameAr, en: override.nameEn);
     for (final s in presetSupplySections) {
@@ -216,8 +208,8 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       initialEn: names.en,
       showDelete: isCustom,
       showReset: !isCustom &&
-          _overrides.containsKey(
-              'supply_item:${item.sectionKey}:${item.itemKey}'),
+          _overrides
+              .containsKey('supply_item:${item.sectionKey}:${item.itemKey}'),
     );
     if (renamed == null) return;
     if (renamed.deleteRequested) {
@@ -275,8 +267,8 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: Text(AppStrings.t('deleteItem')),
-        content: Text(
-            AppStrings.t('confirmDeleteItem', {'name': item.display})),
+        content:
+            Text(AppStrings.t('confirmDeleteItem', {'name': item.display})),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -290,8 +282,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       ),
     );
     if (ok != true) return;
-    await DatabaseHelper.instance
-        .deleteCustomSupplyItem(item.customId!);
+    await DatabaseHelper.instance.deleteCustomSupplyItem(item.customId!);
     await _loadData();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -353,12 +344,10 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
     for (final s in presetSupplySections) {
       if (s.key != sectionKey) continue;
       for (final i in s.items) {
-        final renamed = AppStrings.presetItemName(sectionKey, i.key,
-            overrides: _overrides);
+        final renamed =
+            AppStrings.presetItemName(sectionKey, i.key, overrides: _overrides);
         list.add((
-          display: renamed.isNotEmpty
-              ? renamed
-              : i.name(AppStrings.isArabic),
+          display: renamed.isNotEmpty ? renamed : i.name(AppStrings.isArabic),
           sectionKey: sectionKey,
           itemKey: i.key,
           customId: null,
@@ -380,9 +369,8 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
     return list;
   }
 
-  Future<void> _showAddCustomItemDialog(
-      BuildContext parentContext, String sectionKey,
-      void Function() onAdded) async {
+  Future<void> _showAddCustomItemDialog(BuildContext parentContext,
+      String sectionKey, void Function() onAdded) async {
     final arController = TextEditingController();
     final enController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -392,23 +380,25 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
         title: Text(AppStrings.t('addCustomItem')),
         content: Form(
           key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: arController,
-                decoration: InputDecoration(
-                    labelText: AppStrings.t('itemNameAr')),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? AppStrings.t('enterItemName')
-                    : null,
-              ),
-              TextFormField(
-                controller: enController,
-                decoration: InputDecoration(
-                    labelText: AppStrings.t('itemNameEn')),
-              ),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: arController,
+                  decoration:
+                      InputDecoration(labelText: AppStrings.t('itemNameAr')),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? AppStrings.t('enterItemName')
+                      : null,
+                ),
+                TextFormField(
+                  controller: enController,
+                  decoration:
+                      InputDecoration(labelText: AppStrings.t('itemNameEn')),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -446,23 +436,25 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
         title: Text(AppStrings.t('addCustomSection')),
         content: Form(
           key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: arController,
-                decoration: InputDecoration(
-                    labelText: AppStrings.t('sectionNameAr')),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? AppStrings.t('enterSectionName')
-                    : null,
-              ),
-              TextFormField(
-                controller: enController,
-                decoration: InputDecoration(
-                    labelText: AppStrings.t('sectionNameEn')),
-              ),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: arController,
+                  decoration:
+                      InputDecoration(labelText: AppStrings.t('sectionNameAr')),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? AppStrings.t('enterSectionName')
+                      : null,
+                ),
+                TextFormField(
+                  controller: enController,
+                  decoration:
+                      InputDecoration(labelText: AppStrings.t('sectionNameEn')),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -503,12 +495,11 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           Future<void> refreshCustom() async {
-            final sections = await DatabaseHelper.instance
-                .getAllCustomSupplySections();
+            final sections =
+                await DatabaseHelper.instance.getAllCustomSupplySections();
             final items =
                 await DatabaseHelper.instance.getAllCustomSupplyItems();
-            final overrides =
-                await DatabaseHelper.instance.getNameOverrides();
+            final overrides = await DatabaseHelper.instance.getNameOverrides();
             setDialogState(() {
               _customSections = sections;
               _customItems = items;
@@ -533,8 +524,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                       decoration: InputDecoration(
                         labelText: AppStrings.t('itemName'),
                         hintText: AppStrings.t('itemNameHint'),
-                        suffixIcon:
-                            VoiceMicButton(controller: nameController),
+                        suffixIcon: VoiceMicButton(controller: nameController),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty)
                           ? AppStrings.t('enterItemName')
@@ -543,16 +533,15 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                     DropdownButtonFormField<String>(
                       value: category,
                       isExpanded: true,
-                      decoration: InputDecoration(
-                          labelText: AppStrings.t('section')),
+                      decoration:
+                          InputDecoration(labelText: AppStrings.t('section')),
                       items: _allSections
                           .map((s) => DropdownMenuItem(
                               value: s.key,
                               child: Text(s.display(),
                                   overflow: TextOverflow.ellipsis)))
                           .toList(),
-                      onChanged: (v) =>
-                          setDialogState(() => category = v!),
+                      onChanged: (v) => setDialogState(() => category = v!),
                     ),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
@@ -567,8 +556,7 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                             // rename dialog; fall back to the first
                             // section so the dropdown never holds a
                             // value that no longer exists.
-                            if (!_allSections
-                                .any((s) => s.key == category)) {
+                            if (!_allSections.any((s) => s.key == category)) {
                               category = supplyCategories.first;
                             }
                           });
@@ -621,8 +609,8 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                           icon: const Icon(Icons.add, size: 18),
                           label: Text(AppStrings.t('addCustomItem')),
                           onPressed: () async {
-                            await _showAddCustomItemDialog(ctx, category,
-                                () => refreshCustom());
+                            await _showAddCustomItemDialog(
+                                ctx, category, () => refreshCustom());
                             await refreshCustom();
                           },
                         ),
@@ -643,8 +631,8 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                     TextFormField(
                       controller: quantityController,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                          labelText: AppStrings.t('quantity')),
+                      decoration:
+                          InputDecoration(labelText: AppStrings.t('quantity')),
                       validator: (v) {
                         final n = int.tryParse((v ?? '').trim());
                         if (n == null || n < 1) {
@@ -763,9 +751,8 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
   @override
   Widget build(BuildContext context) {
     // الأقسام التي فيها عناصر فعلاً، بالترتيب
-    final sectionsWithItems = _allSections
-        .where((s) => _itemsForSection(s.key).isNotEmpty)
-        .toList();
+    final sectionsWithItems =
+        _allSections.where((s) => _itemsForSection(s.key).isNotEmpty).toList();
     return Scaffold(
       appBar: AppBar(
         title: Text(AppStrings.t('supplies')),
@@ -831,14 +818,13 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                           itemCount: sectionsWithItems.length,
                           itemBuilder: (_, si) {
                             final section = sectionsWithItems[si];
-                            final sectionItems =
-                                _itemsForSection(section.key);
+                            final sectionItems = _itemsForSection(section.key);
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                      16, 12, 16, 4),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 12, 16, 4),
                                   child: Row(
                                     children: [
                                       Expanded(
@@ -852,20 +838,19 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                                       ),
                                       IconButton(
                                         icon: const Icon(Icons.edit, size: 18),
-                                        tooltip:
-                                            AppStrings.t('renameSection'),
+                                        tooltip: AppStrings.t('renameSection'),
                                         onPressed: () =>
                                             _renameSection(section.key),
                                       ),
                                       // Custom sections can be deleted;
                                       // preset sections cannot.
-                                      if (_customSections.any(
-                                          (s) => s.key == section.key))
+                                      if (_customSections
+                                          .any((s) => s.key == section.key))
                                         IconButton(
                                           icon: const Icon(Icons.delete,
                                               size: 18, color: Colors.red),
-                                          tooltip: AppStrings.t(
-                                              'deleteSection'),
+                                          tooltip:
+                                              AppStrings.t('deleteSection'),
                                           onPressed: () =>
                                               _deleteSection(section.key),
                                         ),

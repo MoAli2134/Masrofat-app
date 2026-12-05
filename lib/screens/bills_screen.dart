@@ -56,8 +56,7 @@ class _BillsScreenState extends State<BillsScreen> {
       for (final t in billTypes)
         (
           key: t,
-          display: () =>
-              AppStrings.billTypeDisplay(t, overrides: _overrides),
+          display: () => AppStrings.billTypeDisplay(t, overrides: _overrides),
         ),
       for (final t in _customBillTypes)
         (
@@ -68,8 +67,7 @@ class _BillsScreenState extends State<BillsScreen> {
   }
 
   Future<void> _renameBillType(String typeKey) async {
-    final custom =
-        _customBillTypes.where((t) => t.key == typeKey).toList();
+    final custom = _customBillTypes.where((t) => t.key == typeKey).toList();
     final isCustom = custom.isNotEmpty;
     final names = isCustom
         ? (ar: custom.first.nameAr, en: custom.first.nameEn)
@@ -80,8 +78,7 @@ class _BillsScreenState extends State<BillsScreen> {
       initialAr: names.ar,
       initialEn: names.en,
       showDelete: isCustom,
-      showReset: !isCustom &&
-          _overrides.containsKey('bill_type:$typeKey'),
+      showReset: !isCustom && _overrides.containsKey('bill_type:$typeKey'),
     );
     if (renamed == null) return;
     if (renamed.deleteRequested) {
@@ -89,8 +86,7 @@ class _BillsScreenState extends State<BillsScreen> {
       return;
     }
     if (renamed.resetRequested) {
-      await DatabaseHelper.instance
-          .deleteNameOverride('bill_type', typeKey);
+      await DatabaseHelper.instance.deleteNameOverride('bill_type', typeKey);
       await _loadData();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -121,14 +117,13 @@ class _BillsScreenState extends State<BillsScreen> {
   /// it are reassigned to 'other' in the database, so none is left
   /// pointing at a deleted type.
   Future<void> _deleteBillType(String typeKey) async {
-    final display =
-        AppStrings.billTypeDisplay(typeKey, customTypes: _customBillTypes, overrides: _overrides);
+    final display = AppStrings.billTypeDisplay(typeKey,
+        customTypes: _customBillTypes, overrides: _overrides);
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: Text(AppStrings.t('deleteBillType')),
-        content: Text(
-            AppStrings.t('confirmDeleteBillType', {'name': display})),
+        content: Text(AppStrings.t('confirmDeleteBillType', {'name': display})),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -175,7 +170,8 @@ class _BillsScreenState extends State<BillsScreen> {
     _loadData();
   }
 
-  Future<String?> _showAddCustomBillTypeDialog(BuildContext parentContext) async {
+  Future<String?> _showAddCustomBillTypeDialog(
+      BuildContext parentContext) async {
     final arController = TextEditingController();
     final enController = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -185,23 +181,25 @@ class _BillsScreenState extends State<BillsScreen> {
         title: Text(AppStrings.t('addCustomBillType')),
         content: Form(
           key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: arController,
-                decoration: InputDecoration(
-                    labelText: AppStrings.t('billTypeNameAr')),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? AppStrings.t('enterTypeName')
-                    : null,
-              ),
-              TextFormField(
-                controller: enController,
-                decoration: InputDecoration(
-                    labelText: AppStrings.t('billTypeNameEn')),
-              ),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: arController,
+                  decoration: InputDecoration(
+                      labelText: AppStrings.t('billTypeNameAr')),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? AppStrings.t('enterTypeName')
+                      : null,
+                ),
+                TextFormField(
+                  controller: enController,
+                  decoration: InputDecoration(
+                      labelText: AppStrings.t('billTypeNameEn')),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -247,104 +245,122 @@ class _BillsScreenState extends State<BillsScreen> {
       context: context,
       builder: (_) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(bill == null ? AppStrings.t('addBill') : AppStrings.t('editBill')),
+          title: Text(bill == null
+              ? AppStrings.t('addBill')
+              : AppStrings.t('editBill')),
           content: Form(
             key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameController,
-                  decoration: InputDecoration(labelText: AppStrings.t('billName'), hintText: AppStrings.t('billNameHint')),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? AppStrings.t('enterBillName') : null,
-                ),
-                DropdownButtonFormField<String>(
-                  value: type,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: AppStrings.t('billType')),
-                  items: _allBillTypes
-                      .map((t) => DropdownMenuItem(
-                          value: t.key,
-                          child: Text(t.display(),
-                              overflow: TextOverflow.ellipsis)))
-                      .toList(),
-                  onChanged: (v) => setDialogState(() => type = v!),
-                ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.edit, size: 18),
-                    label: Text(AppStrings.t('renameBillType')),
-                    onPressed: () async {
-                      await _renameBillType(type);
-                      final overrides = await DatabaseHelper.instance
-                          .getNameOverrides();
-                      final types = await DatabaseHelper.instance
-                          .getAllCustomBillTypes();
-                      setDialogState(() {
-                        _overrides = {
-                          for (final o in overrides)
-                            '${o.kind}:${o.key}': o,
-                        };
-                        _customBillTypes = types;
-                        // The type may have been deleted from the rename
-                        // dialog; fall back to 'other' so the dropdown
-                        // never holds a value that no longer exists.
-                        if (!billTypes.contains(type) &&
-                            !types.any((t) => t.key == type)) {
-                          type = 'other';
-                        }
-                      });
-                    },
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                        labelText: AppStrings.t('billName'),
+                        hintText: AppStrings.t('billNameHint')),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? AppStrings.t('enterBillName')
+                        : null,
                   ),
-                ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(AppStrings.t('addCustomBillType')),
-                    onPressed: () async {
-                      final newKey =
-                          await _showAddCustomBillTypeDialog(ctx);
-                      if (newKey != null) {
+                  DropdownButtonFormField<String>(
+                    value: type,
+                    isExpanded: true,
+                    decoration:
+                        InputDecoration(labelText: AppStrings.t('billType')),
+                    items: _allBillTypes
+                        .map((t) => DropdownMenuItem(
+                            value: t.key,
+                            child: Text(t.display(),
+                                overflow: TextOverflow.ellipsis)))
+                        .toList(),
+                    onChanged: (v) => setDialogState(() => type = v!),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.edit, size: 18),
+                      label: Text(AppStrings.t('renameBillType')),
+                      onPressed: () async {
+                        await _renameBillType(type);
+                        final overrides =
+                            await DatabaseHelper.instance.getNameOverrides();
                         final types = await DatabaseHelper.instance
                             .getAllCustomBillTypes();
                         setDialogState(() {
+                          _overrides = {
+                            for (final o in overrides) '${o.kind}:${o.key}': o,
+                          };
                           _customBillTypes = types;
-                          type = newKey;
+                          // The type may have been deleted from the rename
+                          // dialog; fall back to 'other' so the dropdown
+                          // never holds a value that no longer exists.
+                          if (!billTypes.contains(type) &&
+                              !types.any((t) => t.key == type)) {
+                            type = 'other';
+                          }
                         });
+                      },
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.add, size: 18),
+                      label: Text(AppStrings.t('addCustomBillType')),
+                      onPressed: () async {
+                        final newKey = await _showAddCustomBillTypeDialog(ctx);
+                        if (newKey != null) {
+                          final types = await DatabaseHelper.instance
+                              .getAllCustomBillTypes();
+                          setDialogState(() {
+                            _customBillTypes = types;
+                            type = newKey;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                  TextFormField(
+                    controller: amountController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                        labelText: AppStrings.t('amount'), prefixText: '£ '),
+                    validator: (v) {
+                      final n = double.tryParse((v ?? '').trim());
+                      if (n == null || n <= 0) {
+                        return AppStrings.t('enterValidAmountShort');
                       }
+                      return null;
                     },
                   ),
-                ),
-                TextFormField(
-                  controller: amountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: AppStrings.t('amount'), prefixText: '£ '),
-                  validator: (v) {
-                    final n = double.tryParse((v ?? '').trim());
-                    if (n == null || n <= 0) return AppStrings.t('enterValidAmountShort');
-                    return null;
-                  },
-                ),
-                TextFormField(
-                  controller: dayController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: AppStrings.t('dueDay')),
-                  validator: (v) {
-                    final n = int.tryParse((v ?? '').trim());
-                    if (n == null || n < 1 || n > 31) return AppStrings.t('enterDay');
-                    return null;
-                  },
-                ),
-              ],
+                  TextFormField(
+                    controller: dayController,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        InputDecoration(labelText: AppStrings.t('dueDay')),
+                    validator: (v) {
+                      final n = int.tryParse((v ?? '').trim());
+                      if (n == null || n < 1 || n > 31) {
+                        return AppStrings.t('enterDay');
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(AppStrings.t('cancel'))),
             ElevatedButton(
               onPressed: () {
-                if (formKey.currentState!.validate()) Navigator.pop(context, true);
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(context, true);
+                }
               },
               child: Text(AppStrings.t('save')),
             ),
@@ -377,10 +393,13 @@ class _BillsScreenState extends State<BillsScreen> {
         title: Text(AppStrings.t('deleteBill')),
         content: Text(AppStrings.confirmDeleteBill(bill.name)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(AppStrings.t('cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(AppStrings.t('cancel'))),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(AppStrings.t('delete'), style: const TextStyle(color: Colors.red)),
+            child: Text(AppStrings.t('delete'),
+                style: const TextStyle(color: Colors.red)),
           ),
         ],
       ),
@@ -468,15 +487,13 @@ class _BillsScreenState extends State<BillsScreen> {
                             // Clamp the due day to this month's last day,
                             // so a bill due on the 29th-31st is flagged
                             // overdue correctly in short months.
-                            final lastDay = DateTime(
-                                    now.year, now.month + 1, 0)
-                                .day;
-                            final effectiveDueDay =
-                                b.dueDay.clamp(1, lastDay);
-                            final overdue =
-                                !paid && now.day > effectiveDueDay;
+                            final lastDay =
+                                DateTime(now.year, now.month + 1, 0).day;
+                            final effectiveDueDay = b.dueDay.clamp(1, lastDay);
+                            final overdue = !paid && now.day > effectiveDueDay;
                             return Card(
-                              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              margin: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 4),
                               child: ListTile(
                                 leading: Checkbox(
                                   value: paid,
@@ -484,11 +501,15 @@ class _BillsScreenState extends State<BillsScreen> {
                                 ),
                                 title: Text(
                                   b.name,
-                                  style: TextStyle(decoration: paid ? TextDecoration.lineThrough : null),
+                                  style: TextStyle(
+                                      decoration: paid
+                                          ? TextDecoration.lineThrough
+                                          : null),
                                 ),
                                 subtitle: Text(
                                   '${AppStrings.billTypeDisplay(b.type, customTypes: _customBillTypes, overrides: _overrides)} • ${AppStrings.dueDayText(b.dueDay)}${overdue ? ' • ${AppStrings.t('overdue')}' : ''}${paid ? ' • ${AppStrings.t('paidSuffix')}' : ''}',
-                                  style: TextStyle(color: overdue ? Colors.red : null),
+                                  style: TextStyle(
+                                      color: overdue ? Colors.red : null),
                                 ),
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -499,8 +520,14 @@ class _BillsScreenState extends State<BillsScreen> {
                                           style: const TextStyle(
                                               fontWeight: FontWeight.bold)),
                                     ),
-                                    IconButton(icon: const Icon(Icons.edit, size: 20), onPressed: () => _showBillDialog(bill: b)),
-                                    IconButton(icon: const Icon(Icons.delete, size: 20, color: Colors.red), onPressed: () => _confirmDelete(b)),
+                                    IconButton(
+                                        icon: const Icon(Icons.edit, size: 20),
+                                        onPressed: () =>
+                                            _showBillDialog(bill: b)),
+                                    IconButton(
+                                        icon: const Icon(Icons.delete,
+                                            size: 20, color: Colors.red),
+                                        onPressed: () => _confirmDelete(b)),
                                   ],
                                 ),
                               ),
