@@ -169,6 +169,38 @@ class AppStrings {
       'en': 'Enter a valid price'
     },
     'clearPurchasedTitle': {'ar': 'مسح المشتريات', 'en': 'Clear purchased items'},
+    // Receipt scan
+    'scanReceipt': {'ar': 'مسح إيصال', 'en': 'Scan receipt'},
+    'takePhoto': {'ar': 'التقاط صورة', 'en': 'Take photo'},
+    'chooseFromGallery': {
+      'ar': 'اختيار من المعرض',
+      'en': 'Choose from gallery'
+    },
+    'scanPermissionDenied': {
+      'ar': 'تم رفض إذن الكاميرا. فعّله من إعدادات الهاتف لمسح الإيصالات.',
+      'en': 'Camera permission was denied. Enable it in your phone settings to scan receipts.'
+    },
+    'scanUnavailable': {
+      'ar': 'تعذّر مسح الإيصال. حاول مرة أخرى.',
+      'en': 'Could not scan the receipt. Please try again.'
+    },
+    'scanNoText': {
+      'ar': 'لم يتم العثور على نص في الصورة. حاول التقاط صورة أوضح.',
+      'en': 'No text was found in the image. Try a clearer photo.'
+    },
+    'scanningReceipt': {'ar': 'جارٍ مسح الإيصال…', 'en': 'Scanning receipt…'},
+    'reviewReceipt': {'ar': 'مراجعة الإيصال', 'en': 'Review receipt'},
+    'reviewReceiptHint': {
+      'ar': 'راجع العناصر قبل الحفظ. يمكنك تعديل الاسم أو القسم أو السعر، أو إلغاء تحديد أي عنصر.',
+      'en': 'Check the items before saving. You can edit the name, section or price, or uncheck any item.'
+    },
+    'checkItem': {'ar': 'تحقق من هذا العنصر', 'en': 'Check this item'},
+    'noReceiptItems': {
+      'ar': 'لم يتم العثور على عناصر في الإيصال.',
+      'en': 'No items were found on the receipt.'
+    },
+    'receiptTotal': {'ar': 'الإجمالي', 'en': 'Total'},
+    'saveItems': {'ar': 'حفظ العناصر', 'en': 'Save items'},
     // Reports
     'monthlyReports': {'ar': 'التقارير الشهرية', 'en': 'Monthly reports'},
     'monthTotal': {'ar': 'إجمالي مصروفات الشهر', 'en': 'Total spent this month'},
@@ -518,6 +550,12 @@ class AppStrings {
   static String itemsCount(int n) => isArabic
       ? '$n عنصر'
       : (n == 1 ? '1 item' : '$n items');
+
+  static String scannedItemsAdded(int n) => isArabic
+      ? 'تمت إضافة $n من العناصر المشتراة.'
+      : (n == 1
+          ? 'Added 1 purchased item.'
+          : 'Added $n purchased items.');
 
   static String supplySubtitle(String category, int quantity) => isArabic
       ? '$category • الكمية: $quantity'
