@@ -22,21 +22,23 @@ jobs:
       # Fixed release signing key, from repository secrets (never committed).
       # PKCS12 keystores do not support a key password different from the
       # store password, so both use KEYSTORE_PASSWORD.
-      - name: Decode release keystore
+      # The keystore itself is committed encrypted (release.keystore.enc);
+      # only the short passphrase travels as a secret, because pasting the
+      # full base64 keystore into a secret truncated its last 4 characters.
+      - name: Decrypt release keystore
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
+          openssl enc -d -aes-256-cbc -pbkdf2 -in android/app/release.keystore.enc -out android/app/release.keystore -pass pass:"${{ secrets.KEYSTORE_PASSPHRASE }}"
           cat > android/key.properties <<EOF
           storePassword=${{ secrets.KEYSTORE_PASSWORD }}
           keyPassword=${{ secrets.KEYSTORE_PASSWORD }}
           keyAlias=${{ secrets.KEY_ALIAS }}
           storeFile=release.keystore
           EOF
-      # Diagnostic: prove the decoded keystore is the right file.
-      # Only lengths and hashes are printed; no secret value is ever printed
-      # (GitHub also masks secrets).
+      # Diagnostic: prove the decrypted keystore is the right file.
+      # Only the file size, its SHA-256 and the key alias are printed;
+      # no secret value is ever printed (GitHub also masks secrets).
       - name: Verify release keystore
         run: |
-          echo "secret length: $(echo -n "${{ secrets.KEYSTORE_BASE64 }}" | wc -c)"
           ls -l android/app/release.keystore
           sha256sum android/app/release.keystore
           keytool -list -keystore android/app/release.keystore -storepass "${{ secrets.KEYSTORE_PASSWORD }}" || echo "KEYSTORE LIST FAILED"
