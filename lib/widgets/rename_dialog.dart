@@ -32,23 +32,23 @@ Future<RenameResult?> showRenameDialog(
       title: Text(title),
       content: Form(
         key: formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: arController,
-              decoration:
-                  InputDecoration(labelText: AppStrings.t('nameAr')),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? AppStrings.t('enterName')
-                  : null,
-            ),
-            TextFormField(
-              controller: enController,
-              decoration:
-                  InputDecoration(labelText: AppStrings.t('nameEn')),
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: arController,
+                decoration: InputDecoration(labelText: AppStrings.t('nameAr')),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? AppStrings.t('enterName')
+                    : null,
+              ),
+              TextFormField(
+                controller: enController,
+                decoration: InputDecoration(labelText: AppStrings.t('nameEn')),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
