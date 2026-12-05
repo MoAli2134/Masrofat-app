@@ -7,7 +7,10 @@ import '../l10n/app_strings.dart';
 import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../models/supply_catalog.dart';
+import '../screens/receipt_review_screen.dart';
 import '../services/database_helper.dart';
+import '../services/receipt_parser.dart';
+import '../services/receipt_scan_service.dart';
 import '../services/refresh_service.dart';
 import '../widgets/rename_dialog.dart';
 import '../widgets/voice_mic_button.dart';
@@ -687,6 +690,83 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
     _loadData();
   }
 
+  /// مسح إيصال تسوق: اختيار المصدر (كاميرا / معرض)، ثم التعرف على
+  /// النص وتحليله، ثم شاشة مراجعة قبل أي حفظ. لا يُحفظ شيء قبل
+  /// أن يضغط المستخدم "حفظ العناصر" في شاشة المراجعة.
+  Future<void> _scanReceipt() async {
+    final fromCamera = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: Text(AppStrings.t('takePhoto')),
+              onTap: () => Navigator.pop(ctx, true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: Text(AppStrings.t('chooseFromGallery')),
+              onTap: () => Navigator.pop(ctx, false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (fromCamera == null) return;
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        content: Row(
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(width: 16),
+            Flexible(child: Text(AppStrings.t('scanningReceipt'))),
+          ],
+        ),
+      ),
+    );
+    final result = await ReceiptScanService.instance
+        .scan(fromCamera: fromCamera);
+    if (!mounted) return;
+    Navigator.pop(context); // إغلاق مؤشر التحميل
+    if (!result.isOk) {
+      final message = switch (result.error) {
+        ReceiptScanError.permission =>
+          AppStrings.t('scanPermissionDenied'),
+        ReceiptScanError.noText => AppStrings.t('scanNoText'),
+        _ => AppStrings.t('scanUnavailable'),
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      return;
+    }
+    final parsed = parseReceiptLines(result.lines ?? const []);
+    if (parsed.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.t('noReceiptItems'))),
+      );
+      return;
+    }
+    final added = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReceiptReviewScreen(items: parsed),
+      ),
+    );
+    if (added != null && added > 0) {
+      await _loadData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.scannedItemsAdded(added))),
+      );
+    }
+  }
+
   Future<void> _clearPurchased() async {
     if (_purchasedCount == 0) return;
     final ok = await showDialog<bool>(
@@ -757,6 +837,11 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
       appBar: AppBar(
         title: Text(AppStrings.t('supplies')),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.document_scanner),
+            tooltip: AppStrings.t('scanReceipt'),
+            onPressed: _scanReceipt,
+          ),
           const LanguageToggleButton(),
           if (_purchasedCount > 0)
             IconButton(
@@ -819,46 +904,46 @@ class _SuppliesScreenState extends State<SuppliesScreen> {
                           itemBuilder: (_, si) {
                             final section = sectionsWithItems[si];
                             final sectionItems = _itemsForSection(section.key);
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${section.display()} (${sectionItems.length})',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
-                                          ),
-                                        ),
+                            // كل قسم قابل للطي: ضغطة على العنوان تُظهر
+                            // العناصر، وضغطة أخرى تُخفيها. الأقسام تبدأ
+                            // مفتوحة، وحالتها محفوظة بمفتاح القسم فلا
+                            // تتغير عند إعادة تحميل البيانات.
+                            return ExpansionTile(
+                              key: ValueKey('section_${section.key}'),
+                              initiallyExpanded: true,
+                              title: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${section.display()} (${sectionItems.length})',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
                                       ),
-                                      IconButton(
-                                        icon: const Icon(Icons.edit, size: 18),
-                                        tooltip: AppStrings.t('renameSection'),
-                                        onPressed: () =>
-                                            _renameSection(section.key),
-                                      ),
-                                      // Custom sections can be deleted;
-                                      // preset sections cannot.
-                                      if (_customSections
-                                          .any((s) => s.key == section.key))
-                                        IconButton(
-                                          icon: const Icon(Icons.delete,
-                                              size: 18, color: Colors.red),
-                                          tooltip:
-                                              AppStrings.t('deleteSection'),
-                                          onPressed: () =>
-                                              _deleteSection(section.key),
-                                        ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                                ...sectionItems.map(_itemCard),
-                              ],
+                                  IconButton(
+                                    icon: const Icon(Icons.edit, size: 18),
+                                    tooltip: AppStrings.t('renameSection'),
+                                    onPressed: () =>
+                                        _renameSection(section.key),
+                                  ),
+                                  // Custom sections can be deleted;
+                                  // preset sections cannot.
+                                  if (_customSections
+                                      .any((s) => s.key == section.key))
+                                    IconButton(
+                                      icon: const Icon(Icons.delete,
+                                          size: 18, color: Colors.red),
+                                      tooltip:
+                                          AppStrings.t('deleteSection'),
+                                      onPressed: () =>
+                                          _deleteSection(section.key),
+                                    ),
+                                ],
+                              ),
+                              children:
+                                  sectionItems.map(_itemCard).toList(),
                             );
                           },
                         ),
