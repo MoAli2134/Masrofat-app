@@ -32,10 +32,11 @@ jobs:
           storeFile=release.keystore
           EOF
       # Diagnostic: prove the decoded keystore is the right file.
-      # Only the file size, its SHA-256 and the key alias are printed;
-      # no secret value is ever printed (GitHub also masks secrets).
+      # Only lengths and hashes are printed; no secret value is ever printed
+      # (GitHub also masks secrets).
       - name: Verify release keystore
         run: |
+          echo "secret length: $(echo -n "${{ secrets.KEYSTORE_BASE64 }}" | wc -c)"
           ls -l android/app/release.keystore
           sha256sum android/app/release.keystore
           keytool -list -keystore android/app/release.keystore -storepass "${{ secrets.KEYSTORE_PASSWORD }}" || echo "KEYSTORE LIST FAILED"
