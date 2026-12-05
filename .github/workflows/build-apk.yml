@@ -20,12 +20,14 @@ jobs:
       - name: Install Android SDK 35
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
       # Fixed release signing key, from repository secrets (never committed).
+      # PKCS12 keystores do not support a key password different from the
+      # store password, so both use KEYSTORE_PASSWORD.
       - name: Decode release keystore
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/release.keystore
           cat > android/key.properties <<EOF
           storePassword=${{ secrets.KEYSTORE_PASSWORD }}
-          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyPassword=${{ secrets.KEYSTORE_PASSWORD }}
           keyAlias=${{ secrets.KEY_ALIAS }}
           storeFile=release.keystore
           EOF
