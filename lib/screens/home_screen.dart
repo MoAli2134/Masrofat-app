@@ -31,6 +31,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// آخر نص سُمع أثناء أمر صوتي (نتائج جزئية ثم نهائية).
   String _lastHeard = '';
 
+  /// آخر نوع خطأ سجّله الاستماع الحالي (يُقرأ أيضاً من الخدمة).
+  String? _lastErrorKind;
+
   /// هل ننتظر انتهاء استماع لأمر صوتي بدأ من هذه الشاشة؟
   bool _awaitingCommand = false;
 
@@ -55,14 +58,24 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  /// عند انتهاء استماع بدأ من هذه الشاشة: حلّل آخر نص سُمع.
+  /// عند انتهاء استماع بدأ من هذه الشاشة: مسار واحد لكل نهاية
+  /// استماع دون حفظ — تأكيد عند فهم الأمر، أو نافذة "لم أفهم"
+  /// مع سبب الخطأ وزر إعادة المحاولة عند أي خطأ أو عدم سماع
+  /// شيء، أو رسالة الإذن عند رفضه. لا نهاية صامتة.
   void _onListeningChanged() {
     if (VoiceInputService.instance.listening.value) return;
     if (!_awaitingCommand) return;
     _awaitingCommand = false;
-    final heard = _lastHeard.trim();
     if (!mounted) return;
-    _handleHeard(heard);
+    final errorKind =
+        VoiceInputService.instance.lastErrorKind ?? _lastErrorKind;
+    if (errorKind == 'permission') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppStrings.t('voicePermissionDenied'))),
+      );
+      return;
+    }
+    _handleHeard(_lastHeard.trim(), errorKind: errorKind);
   }
 
   /// يبدأ أو يوقف الاستماع لأمر صوتي من بطاقة الأوامر الصوتية.
@@ -75,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // يُلتقط قبل أي await حتى لا يُستخدم context بعد فجوة غير متزامنة
     final messenger = ScaffoldMessenger.of(context);
     _lastHeard = '';
+    _lastErrorKind = null;
     _awaitingCommand = true;
     final result = await service.startListening(
       onResult: (text) {
@@ -82,14 +96,9 @@ class _HomeScreenState extends State<HomeScreen> {
         if (mounted) setState(() {});
       },
       onError: (kind) {
-        if (!mounted) return;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(kind == 'permission'
-                ? AppStrings.t('voicePermissionDenied')
-                : AppStrings.t('voiceUnavailable')),
-          ),
-        );
+        // يُسجَّل فقط؛ العرض يتم مرة واحدة عند نهاية الاستماع
+        // في _onListeningChanged حتى لا تظهر رسالتان لنفس الفشل.
+        _lastErrorKind = kind;
       },
     );
     if (!mounted) return;
@@ -106,17 +115,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// يعالج النص المسموع: تحليل، ثم تأكيد قبل أي حفظ.
-  Future<void> _handleHeard(String heard) async {
+  /// عند عدم سماع شيء أو عدم فهم الأمر تُعرض نافذة "لم أفهم"
+  /// مع سبب الخطأ إن وجد وزر لإعادة المحاولة — لا نهاية صامتة.
+  Future<void> _handleHeard(String heard, {String? errorKind}) async {
     if (heard.isEmpty) {
       final retry = await showVoiceNotUnderstoodDialog(context,
-          transcript: heard);
+          transcript: heard, errorKind: errorKind);
       if (retry && mounted) _toggleVoiceCommand();
       return;
     }
     final command = parseVoiceCommand(heard);
     if (command is UnknownCommand) {
       final retry = await showVoiceNotUnderstoodDialog(context,
-          transcript: heard);
+          transcript: heard, errorKind: errorKind);
       if (retry && mounted) _toggleVoiceCommand();
       return;
     }
