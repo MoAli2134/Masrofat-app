@@ -248,6 +248,23 @@ class AppStrings {
       'ar': 'تم رفض إذن الميكروفون. فعّله من إعدادات الهاتف لاستخدام الإدخال الصوتي.',
       'en': 'Microphone permission was denied. Enable it in your phone settings to use voice input.'
     },
+    // أسباب محددة لفشل التعرف على الصوت (تظهر في نافذة "لم أفهم")
+    'voiceErrorNoMatch': {
+      'ar': 'لم أسمع شيئاً واضحاً. تحدث بوضوح بعد الضغط مباشرة، في جملة واحدة.',
+      'en': 'I didn’t hear anything clearly. Speak clearly right after tapping, in one sentence.'
+    },
+    'voiceErrorTimeout': {
+      'ar': 'انتهت مهلة الاستماع قبل أن تتحدث. اضغط وتحدث فوراً.',
+      'en': 'Listening timed out before you spoke. Tap and speak right away.'
+    },
+    'voiceErrorNetwork': {
+      'ar': 'التعرف على الصوت يحتاج إلى الإنترنت. تحقق من الاتصال وحاول مجدداً.',
+      'en': 'Speech recognition needs an internet connection. Check your connection and try again.'
+    },
+    'voiceErrorAudio': {
+      'ar': 'الميكروفون مشغول أو غير متاح. أغلق التطبيقات الأخرى التي تستخدم الميكروفون وحاول مجدداً.',
+      'en': 'The microphone is busy or unavailable. Close other apps using the microphone and try again.'
+    },
     'voiceTapToSpeak': {'ar': 'اضغط للتحدث', 'en': 'Tap to speak'},
     'voiceStop': {'ar': 'إيقاف الاستماع', 'en': 'Stop listening'},
     // Voice commands from the Home screen
@@ -376,6 +393,23 @@ class AppStrings {
       });
     }
     return value;
+  }
+
+  /// رسالة مناسبة لنوع خطأ التعرف على الصوت (انظر
+  /// mapRecognitionError في voice_input_service.dart).
+  static String voiceErrorMessage(String kind) {
+    switch (kind) {
+      case 'no_match':
+        return t('voiceErrorNoMatch');
+      case 'timeout':
+        return t('voiceErrorTimeout');
+      case 'network':
+        return t('voiceErrorNetwork');
+      case 'audio':
+        return t('voiceErrorAudio');
+      default:
+        return t('voiceUnavailable');
+    }
   }
 
   // ---------- Display-time translation of stored Arabic values ----------
