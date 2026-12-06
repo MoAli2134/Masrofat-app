@@ -6,6 +6,9 @@ import '../l10n/language_toggle.dart';
 import '../models/models.dart';
 import '../services/database_helper.dart';
 import '../services/refresh_service.dart';
+import '../services/voice_command_parser.dart';
+import '../services/voice_input_service.dart';
+import '../widgets/voice_command_confirm_dialog.dart';
 import 'add_expense_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
@@ -25,10 +28,17 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Expense> _recent = [];
   bool _loading = true;
 
+  /// آخر نص سُمع أثناء أمر صوتي (نتائج جزئية ثم نهائية).
+  String _lastHeard = '';
+
+  /// هل ننتظر انتهاء استماع لأمر صوتي بدأ من هذه الشاشة؟
+  bool _awaitingCommand = false;
+
   @override
   void initState() {
     super.initState();
     RefreshService.instance.tick.addListener(_onRefreshTick);
+    VoiceInputService.instance.listening.addListener(_onListeningChanged);
     _loadData();
   }
 
@@ -39,7 +49,107 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     RefreshService.instance.tick.removeListener(_onRefreshTick);
+    VoiceInputService.instance.listening
+        .removeListener(_onListeningChanged);
+    VoiceInputService.instance.cancelListening();
     super.dispose();
+  }
+
+  /// عند انتهاء استماع بدأ من هذه الشاشة: حلّل آخر نص سُمع.
+  void _onListeningChanged() {
+    if (VoiceInputService.instance.listening.value) return;
+    if (!_awaitingCommand) return;
+    _awaitingCommand = false;
+    final heard = _lastHeard.trim();
+    if (!mounted) return;
+    _handleHeard(heard);
+  }
+
+  /// يبدأ أو يوقف الاستماع لأمر صوتي من بطاقة الأوامر الصوتية.
+  Future<void> _toggleVoiceCommand() async {
+    final service = VoiceInputService.instance;
+    if (service.listening.value) {
+      await service.stopListening();
+      return;
+    }
+    // يُلتقط قبل أي await حتى لا يُستخدم context بعد فجوة غير متزامنة
+    final messenger = ScaffoldMessenger.of(context);
+    _lastHeard = '';
+    _awaitingCommand = true;
+    final result = await service.startListening(
+      onResult: (text) {
+        _lastHeard = text;
+        if (mounted) setState(() {});
+      },
+      onError: (kind) {
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(kind == 'permission'
+                ? AppStrings.t('voicePermissionDenied')
+                : AppStrings.t('voiceUnavailable')),
+          ),
+        );
+      },
+    );
+    if (!mounted) return;
+    if (result != VoiceStartResult.started) {
+      _awaitingCommand = false;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(result == VoiceStartResult.permissionDenied
+              ? AppStrings.t('voicePermissionDenied')
+              : AppStrings.t('voiceUnavailable')),
+        ),
+      );
+    }
+  }
+
+  /// يعالج النص المسموع: تحليل، ثم تأكيد قبل أي حفظ.
+  Future<void> _handleHeard(String heard) async {
+    if (heard.isEmpty) {
+      final retry = await showVoiceNotUnderstoodDialog(context,
+          transcript: heard);
+      if (retry && mounted) _toggleVoiceCommand();
+      return;
+    }
+    final command = parseVoiceCommand(heard);
+    if (command is UnknownCommand) {
+      final retry = await showVoiceNotUnderstoodDialog(context,
+          transcript: heard);
+      if (retry && mounted) _toggleVoiceCommand();
+      return;
+    }
+    final confirmed = await showVoiceCommandConfirmDialog(
+      context,
+      command: command,
+      transcript: heard,
+    );
+    if (confirmed == null || !mounted) return;
+    // يُلتقط قبل أي await حتى لا يُستخدم context بعد فجوة غير متزامنة
+    final messenger = ScaffoldMessenger.of(context);
+    if (confirmed is AddBillCommand) {
+      await DatabaseHelper.instance.insertBill(Bill(
+        name: confirmed.billName,
+        amount: confirmed.amount,
+        dueDay: confirmed.dueDay,
+        type: confirmed.billType,
+      ));
+      messenger.showSnackBar(
+        SnackBar(content: Text(AppStrings.t('voiceBillSaved'))),
+      );
+    } else if (confirmed is AddSupplyCommand) {
+      await DatabaseHelper.instance.insertSupply(SupplyItem(
+        name: confirmed.itemName,
+        quantity: confirmed.quantity,
+        category: confirmed.sectionKey,
+        estimatedPrice: 0,
+      ));
+      messenger.showSnackBar(
+        SnackBar(content: Text(AppStrings.t('voiceSupplySaved'))),
+      );
+    }
+    _loadData();
   }
 
   Future<void> _loadData() async {
@@ -107,6 +217,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     AppStrings.monthName(now.year, now.month),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
+                  const SizedBox(height: 12),
+                  _voiceCommandCard(),
                   const SizedBox(height: 12),
                   Row(
                     children: [
@@ -261,6 +373,62 @@ class _HomeScreenState extends State<HomeScreen> {
         tooltip: AppStrings.t('addExpense'),
         child: const Icon(Icons.add),
       ),
+    );
+  }
+
+  Widget _voiceCommandCard() {
+    return ValueListenableBuilder<bool>(
+      valueListenable: VoiceInputService.instance.listening,
+      builder: (context, listening, _) {
+        final heard = _lastHeard.trim();
+        final colorScheme = Theme.of(context).colorScheme;
+        return Card(
+          child: InkWell(
+            onTap: _toggleVoiceCommand,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: listening
+                        ? Colors.red.withOpacity(0.15)
+                        : colorScheme.primary.withOpacity(0.15),
+                    child: Icon(
+                      listening ? Icons.mic : Icons.mic_none,
+                      color: listening ? Colors.red : colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          listening
+                              ? AppStrings.t('voiceListening')
+                              : AppStrings.t('voiceCommandTitle'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          listening
+                              ? (heard.isEmpty
+                                  ? AppStrings.t('voiceSpeakNow')
+                                  : '«$heard»')
+                              : AppStrings.t('voiceCommandHint'),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 2,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
