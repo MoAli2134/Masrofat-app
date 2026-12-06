@@ -10,6 +10,28 @@ import '../l10n/language_service.dart';
 /// نتيجة محاولة بدء الاستماع
 enum VoiceStartResult { started, unavailable, permissionDenied }
 
+/// يحوّل رسالة خطأ المعرّف (SpeechRecognitionError.errorMsg) إلى نوع
+/// مختصر يُعرض للمستخدم برسالة مناسبة لكل سبب.
+/// يُستخدم contains لأن بعض المنصات تضيف نصاً حول رمز الخطأ.
+String mapRecognitionError(String errorMsg) {
+  final msg = errorMsg.toLowerCase();
+  if (msg.contains('error_permission') ||
+      msg.contains('insufficient_permissions')) {
+    return 'permission';
+  }
+  if (msg.contains('error_no_match')) return 'no_match';
+  if (msg.contains('error_speech_timeout')) return 'timeout';
+  if (msg.contains('error_network') || msg.contains('error_server')) {
+    return 'network';
+  }
+  if (msg.contains('error_audio') ||
+      msg.contains('error_client') ||
+      msg.contains('error_rejected')) {
+    return 'audio';
+  }
+  return 'unavailable';
+}
+
 class VoiceInputService {
   VoiceInputService._();
   static final VoiceInputService instance = VoiceInputService._();
@@ -19,6 +41,11 @@ class VoiceInputService {
 
   bool _initialized = false;
   void Function(String)? _onError;
+
+  /// نوع آخر خطأ سجّله الاستماع الحالي (null إن لم يحدث خطأ).
+  /// يُضبط قبل إطفاء مؤشر الاستماع حتى تقرأه الشاشة عند نهاية
+  /// الاستماع وتعرض الرسالة المناسبة. يُصفَّر مع كل بدء استماع.
+  String? lastErrorKind;
 
   /// معرّف لغة التعرف حسب لغة التطبيق الحالية
   String get localeId =>
@@ -56,13 +83,12 @@ class VoiceInputService {
     try {
       _initialized = await _speech.initialize(
         onError: (e) {
+          final kind = mapRecognitionError(e.errorMsg);
+          // الترتيب مهم: يُسجَّل نوع الخطأ قبل إطفاء مؤشر
+          // الاستماع، لأن إطفاءه يُشعِر مستمعي الشاشة فوراً.
+          lastErrorKind = kind;
           listening.value = false;
-          if (e.errorMsg == 'error_permission' ||
-              e.errorMsg.contains('permission')) {
-            _onError?.call('permission');
-          } else {
-            _onError?.call('unavailable');
-          }
+          _onError?.call(kind);
         },
         onStatus: (status) {
           if (status == 'done' ||
@@ -88,15 +114,29 @@ class VoiceInputService {
       await stopListening();
       return VoiceStartResult.started;
     }
+    lastErrorKind = null;
     final ok = await _ensureInitialized(onError);
-    if (!ok) return VoiceStartResult.unavailable;
+    if (!ok) {
+      if (lastErrorKind == 'permission') {
+        return VoiceStartResult.permissionDenied;
+      }
+      return VoiceStartResult.unavailable;
+    }
     final effectiveLocale = await _resolveLocaleId();
     try {
-      final started = await _speech.listen(
+      // ملاحظة: listen() في speech_to_text 6.6.x تعيد Future<dynamic>
+      // تكتمل بقيمة null، فلا يُعتمد على قيمتها المرجعة إطلاقاً:
+      // فحصها بـ !started كان يرمي TypeError ويُجهض بدء الاستماع
+      // بعد أن يكون المعرّف قد بدأ فعلاً على الجهاز، فيستمع
+      // دون أن تعرف الشاشة، ثم ينتهي صامتاً أو برسالة عامة.
+      // اكتمالها دون استثناء يعني أن المنصة قبلت طلب الاستماع.
+      await _speech.listen(
         localeId: effectiveLocale,
         listenOptions: stt.SpeechListenOptions(
-          listenMode: stt.ListenMode.confirmation,
+          listenMode: stt.ListenMode.dictation,
           partialResults: true,
+          listenFor: const Duration(seconds: 30),
+          pauseFor: const Duration(seconds: 5),
         ),
         onResult: (r) {
           if (r.recognizedWords.trim().isNotEmpty) {
@@ -105,9 +145,6 @@ class VoiceInputService {
           if (r.finalResult) listening.value = false;
         },
       );
-      if (!started) return VoiceStartResult.unavailable;
-      listening.value = true;
-      return VoiceStartResult.started;
     } on Exception catch (e) {
       listening.value = false;
       if (e.toString().contains('permission')) {
@@ -115,6 +152,8 @@ class VoiceInputService {
       }
       return VoiceStartResult.unavailable;
     }
+    listening.value = true;
+    return VoiceStartResult.started;
   }
 
   Future<void> stopListening() async {
