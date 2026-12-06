@@ -28,9 +28,12 @@ Future<VoiceCommand?> showVoiceCommandConfirmDialog(
 
 /// يعرض نافذة "لم أفهم الأمر" مع أمثلة، ويعيد true عند اختيار
 /// إعادة المحاولة، وfalse عند الإلغاء.
+/// عند تمرير errorKind (نوع خطأ التعرف: no_match / timeout /
+/// network / audio / unavailable) تُعرض رسالة السبب داخل النافذة.
 Future<bool> showVoiceNotUnderstoodDialog(
   BuildContext context, {
   required String transcript,
+  String? errorKind,
 }) async {
   final retry = await showDialog<bool>(
     context: context,
@@ -46,6 +49,10 @@ Future<bool> showVoiceNotUnderstoodDialog(
                 '${AppStrings.t('voiceHeard')} «$transcript»',
                 style: const TextStyle(fontStyle: FontStyle.italic),
               ),
+              const SizedBox(height: 12),
+            ],
+            if (errorKind != null) ...[
+              Text(AppStrings.voiceErrorMessage(errorKind)),
               const SizedBox(height: 12),
             ],
             Text(AppStrings.t('voiceNotUnderstoodHint')),

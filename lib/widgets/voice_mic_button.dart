@@ -32,7 +32,7 @@ class _VoiceMicButtonState extends State<VoiceMicButton> {
       SnackBar(
         content: Text(kind == 'permission'
             ? AppStrings.t('voicePermissionDenied')
-            : AppStrings.t('voiceUnavailable')),
+            : AppStrings.voiceErrorMessage(kind)),
       ),
     );
   }
