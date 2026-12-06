@@ -250,6 +250,37 @@ class AppStrings {
     },
     'voiceTapToSpeak': {'ar': 'اضغط للتحدث', 'en': 'Tap to speak'},
     'voiceStop': {'ar': 'إيقاف الاستماع', 'en': 'Stop listening'},
+    // Voice commands from the Home screen
+    'voiceCommandTitle': {'ar': 'أمر صوتي', 'en': 'Voice command'},
+    'voiceCommandHint': {
+      'ar': 'تحدث لإضافة فاتورة أو عنصر، مثال: «فاتورة كهرباء 100 باوند» أو «أضف تفاح»',
+      'en': 'Speak to add a bill or an item, e.g. “Electricity bill 100 pounds” or “Add apples”'
+    },
+    'voiceSpeakNow': {'ar': 'تحدث الآن…', 'en': 'Speak now…'},
+    'voiceListening': {'ar': 'جارٍ الاستماع…', 'en': 'Listening…'},
+    'voiceHeard': {'ar': 'سمعت:', 'en': 'Heard:'},
+    'voiceNotUnderstood': {'ar': 'لم أفهم الأمر', 'en': 'I didn’t understand that'},
+    'voiceNotUnderstoodHint': {
+      'ar': 'جرّب أن تقول مثلاً:',
+      'en': 'Try saying, for example:'
+    },
+    'voiceExampleBill': {
+      'ar': '«فاتورة كهرباء 100 باوند»',
+      'en': '“Electricity bill 100 pounds”'
+    },
+    'voiceExampleBillDay': {
+      'ar': '«فاتورة إنترنت 50 باوند يوم 15»',
+      'en': '“Internet bill 50 pounds on day 15”'
+    },
+    'voiceExampleSupply': {'ar': '«أضف تفاح»', 'en': '“Add apples”'},
+    'voiceTryAgain': {'ar': 'إعادة المحاولة', 'en': 'Try again'},
+    'voiceConfirmBill': {'ar': 'تأكيد الفاتورة', 'en': 'Confirm bill'},
+    'voiceConfirmSupply': {'ar': 'تأكيد العنصر', 'en': 'Confirm item'},
+    'voiceBillSaved': {'ar': 'تم حفظ الفاتورة', 'en': 'Bill saved'},
+    'voiceSupplySaved': {
+      'ar': 'تمت إضافة العنصر إلى قائمة المستلزمات',
+      'en': 'Item added to the shopping list'
+    },
     // Supplies sections / items
     'section': {'ar': 'القسم', 'en': 'Section'},
     'chooseFromList': {'ar': 'اختر من القائمة', 'en': 'Choose from the list'},
