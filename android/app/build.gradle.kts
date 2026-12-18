@@ -34,8 +34,8 @@ android {
         applicationId = "com.mohamed.masrofat"
         minSdk = 21
         targetSdk = 34
-        versionCode = 14
-        versionName = "1.6.2"
+        versionCode = 15
+        versionName = "1.6.3"
     }
 
     signingConfigs {
