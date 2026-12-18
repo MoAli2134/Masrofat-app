@@ -101,10 +101,7 @@ class AppStrings {
       'ar': 'الميزانية الإجمالية للشهر',
       'en': 'Total monthly budget'
     },
-    'budgetPerCategory': {
-      'ar': 'ميزانية كل فئة',
-      'en': 'Budget per category'
-    },
+    'budgetPerCategory': {'ar': 'ميزانية كل فئة', 'en': 'Budget per category'},
     'monthlyBudgetField': {
       'ar': 'الميزانية الشهرية (£)',
       'en': 'Monthly budget (£)'
@@ -120,7 +117,8 @@ class AppStrings {
     'paidThisMonth': {'ar': 'المدفوع هذا الشهر', 'en': 'Paid this month'},
     'remaining': {'ar': 'المتبقي', 'en': 'Remaining'},
     'noBillsYet': {
-      'ar': 'لا توجد فواتير بعد.\nاضغط على زر + لإضافة فاتورة مثل الإيجار أو الكهرباء.',
+      'ar':
+          'لا توجد فواتير بعد.\nاضغط على زر + لإضافة فاتورة مثل الإيجار أو الكهرباء.',
       'en': 'No bills yet.\nTap + to add a bill such as rent or electricity.'
     },
     'addBill': {'ar': 'إضافة فاتورة', 'en': 'Add bill'},
@@ -135,7 +133,10 @@ class AppStrings {
       'ar': 'يوم الاستحقاق في الشهر (1-31)',
       'en': 'Due day of the month (1-31)'
     },
-    'enterDay': {'ar': 'أدخل يومًا بين 1 و 31', 'en': 'Enter a day between 1 and 31'},
+    'enterDay': {
+      'ar': 'أدخل يومًا بين 1 و 31',
+      'en': 'Enter a day between 1 and 31'
+    },
     'deleteBill': {'ar': 'حذف الفاتورة', 'en': 'Delete bill'},
     'overdue': {'ar': 'متأخرة هذا الشهر', 'en': 'Overdue this month'},
     'paidSuffix': {'ar': 'مدفوعة هذا الشهر', 'en': 'Paid this month'},
@@ -164,11 +165,11 @@ class AppStrings {
       'en': 'Enter a valid quantity'
     },
     'estimatedPrice': {'ar': 'السعر التقديري (£)', 'en': 'Estimated price (£)'},
-    'enterValidPrice': {
-      'ar': 'أدخل سعرًا صحيحًا',
-      'en': 'Enter a valid price'
+    'enterValidPrice': {'ar': 'أدخل سعرًا صحيحًا', 'en': 'Enter a valid price'},
+    'clearPurchasedTitle': {
+      'ar': 'مسح المشتريات',
+      'en': 'Clear purchased items'
     },
-    'clearPurchasedTitle': {'ar': 'مسح المشتريات', 'en': 'Clear purchased items'},
     // Receipt scan
     'scanReceipt': {'ar': 'مسح إيصال', 'en': 'Scan receipt'},
     'takePhoto': {'ar': 'التقاط صورة', 'en': 'Take photo'},
@@ -178,7 +179,8 @@ class AppStrings {
     },
     'scanPermissionDenied': {
       'ar': 'تم رفض إذن الكاميرا. فعّله من إعدادات الهاتف لمسح الإيصالات.',
-      'en': 'Camera permission was denied. Enable it in your phone settings to scan receipts.'
+      'en':
+          'Camera permission was denied. Enable it in your phone settings to scan receipts.'
     },
     'scanUnavailable': {
       'ar': 'تعذّر مسح الإيصال. حاول مرة أخرى.',
@@ -191,8 +193,10 @@ class AppStrings {
     'scanningReceipt': {'ar': 'جارٍ مسح الإيصال…', 'en': 'Scanning receipt…'},
     'reviewReceipt': {'ar': 'مراجعة الإيصال', 'en': 'Review receipt'},
     'reviewReceiptHint': {
-      'ar': 'راجع العناصر قبل الحفظ. يمكنك تعديل الاسم أو القسم أو السعر، أو إلغاء تحديد أي عنصر.',
-      'en': 'Check the items before saving. You can edit the name, section or price, or uncheck any item.'
+      'ar':
+          'راجع العناصر قبل الحفظ. يمكنك تعديل الاسم أو القسم أو السعر، أو إلغاء تحديد أي عنصر.',
+      'en':
+          'Check the items before saving. You can edit the name, section or price, or uncheck any item.'
     },
     'checkItem': {'ar': 'تحقق من هذا العنصر', 'en': 'Check this item'},
     'noReceiptItems': {
@@ -201,9 +205,54 @@ class AppStrings {
     },
     'receiptTotal': {'ar': 'الإجمالي', 'en': 'Total'},
     'saveItems': {'ar': 'حفظ العناصر', 'en': 'Save items'},
+    // Bank statement import (Lloyds PDF / CSV)
+    'importBankStatement': {
+      'ar': 'استيراد كشف حساب بنكي',
+      'en': 'Import bank statement'
+    },
+    'importBankStatementHint': {
+      'ar':
+          'اختر ملف كشف حساب PDF أو CSV، مثل كشف Lloyds، وسيُسجَّل إنفاقك بعد المراجعة.',
+      'en':
+          'Choose a PDF or CSV statement file, such as a Lloyds statement, and your spending will be recorded after review.'
+    },
+    'reviewBankStatement': {
+      'ar': 'مراجعة كشف الحساب',
+      'en': 'Review bank statement'
+    },
+    'reviewBankStatementHint': {
+      'ar':
+          'راجع المعاملات قبل الاستيراد. يمكنك تغيير فئة أي معاملة أو إلغاء تحديدها، ولن يُحفظ شيء قبل الضغط على «استيراد».',
+      'en':
+          'Check the transactions before importing. You can change any category or uncheck a transaction; nothing is saved until you tap Import.'
+    },
+    'importAction': {'ar': 'استيراد', 'en': 'Import'},
+    'bankAlreadyImported': {'ar': 'مستوردة من قبل', 'en': 'Already imported'},
+    'bankImportEmptyFile': {
+      'ar': 'الملف فارغ أو لا يحتوي على نص يمكن قراءته.',
+      'en': 'The file is empty or contains no readable text.'
+    },
+    'bankImportUnrecognised': {
+      'ar':
+          'لم يتم التعرف على صيغة هذا الملف ككشف حساب. جرّب ملف PDF أو CSV صادراً من البنك مباشرة.',
+      'en':
+          'This file was not recognised as a bank statement. Try a PDF or CSV exported directly from your bank.'
+    },
+    'bankImportNoSpending': {
+      'ar': 'لم يتم العثور على معاملات إنفاق في هذا الملف.',
+      'en': 'No spending transactions were found in this file.'
+    },
+    'bankImportFailed': {
+      'ar': 'تعذّر استيراد كشف الحساب. حاول مرة أخرى.',
+      'en': 'Could not import the bank statement. Please try again.'
+    },
+    'ok': {'ar': 'حسناً', 'en': 'OK'},
     // Reports
     'monthlyReports': {'ar': 'التقارير الشهرية', 'en': 'Monthly reports'},
-    'monthTotal': {'ar': 'إجمالي مصروفات الشهر', 'en': 'Total spent this month'},
+    'monthTotal': {
+      'ar': 'إجمالي مصروفات الشهر',
+      'en': 'Total spent this month'
+    },
     'noExpensesMonth': {
       'ar': 'لا توجد مصروفات في هذا الشهر.',
       'en': 'No expenses this month.'
@@ -236,8 +285,10 @@ class AppStrings {
       'en': 'The icon could not be changed, please try again.'
     },
     'iconNote': {
-      'ar': 'ستتغير أيقونة التطبيق على الشاشة الرئيسية بعد لحظات، وقد تحتاج إلى إعادة تشغيل الهاتف في بعض الأجهزة.',
-      'en': 'The launcher icon changes after a moment; on some devices you may need to restart the phone.'
+      'ar':
+          'ستتغير أيقونة التطبيق على الشاشة الرئيسية بعد لحظات، وقد تحتاج إلى إعادة تشغيل الهاتف في بعض الأجهزة.',
+      'en':
+          'The launcher icon changes after a moment; on some devices you may need to restart the phone.'
     },
     // Voice input
     'voiceUnavailable': {
@@ -245,38 +296,50 @@ class AppStrings {
       'en': 'Speech recognition is not available on this device'
     },
     'voicePermissionDenied': {
-      'ar': 'تم رفض إذن الميكروفون. فعّله من إعدادات الهاتف لاستخدام الإدخال الصوتي.',
-      'en': 'Microphone permission was denied. Enable it in your phone settings to use voice input.'
+      'ar':
+          'تم رفض إذن الميكروفون. فعّله من إعدادات الهاتف لاستخدام الإدخال الصوتي.',
+      'en':
+          'Microphone permission was denied. Enable it in your phone settings to use voice input.'
     },
     // أسباب محددة لفشل التعرف على الصوت (تظهر في نافذة "لم أفهم")
     'voiceErrorNoMatch': {
       'ar': 'لم أسمع شيئاً واضحاً. تحدث بوضوح بعد الضغط مباشرة، في جملة واحدة.',
-      'en': 'I didn’t hear anything clearly. Speak clearly right after tapping, in one sentence.'
+      'en':
+          'I didn’t hear anything clearly. Speak clearly right after tapping, in one sentence.'
     },
     'voiceErrorTimeout': {
       'ar': 'انتهت مهلة الاستماع قبل أن تتحدث. اضغط وتحدث فوراً.',
       'en': 'Listening timed out before you spoke. Tap and speak right away.'
     },
     'voiceErrorNetwork': {
-      'ar': 'التعرف على الصوت يحتاج إلى الإنترنت. تحقق من الاتصال وحاول مجدداً.',
-      'en': 'Speech recognition needs an internet connection. Check your connection and try again.'
+      'ar':
+          'التعرف على الصوت يحتاج إلى الإنترنت. تحقق من الاتصال وحاول مجدداً.',
+      'en':
+          'Speech recognition needs an internet connection. Check your connection and try again.'
     },
     'voiceErrorAudio': {
-      'ar': 'الميكروفون مشغول أو غير متاح. أغلق التطبيقات الأخرى التي تستخدم الميكروفون وحاول مجدداً.',
-      'en': 'The microphone is busy or unavailable. Close other apps using the microphone and try again.'
+      'ar':
+          'الميكروفون مشغول أو غير متاح. أغلق التطبيقات الأخرى التي تستخدم الميكروفون وحاول مجدداً.',
+      'en':
+          'The microphone is busy or unavailable. Close other apps using the microphone and try again.'
     },
     'voiceTapToSpeak': {'ar': 'اضغط للتحدث', 'en': 'Tap to speak'},
     'voiceStop': {'ar': 'إيقاف الاستماع', 'en': 'Stop listening'},
     // Voice commands from the Home screen
     'voiceCommandTitle': {'ar': 'أمر صوتي', 'en': 'Voice command'},
     'voiceCommandHint': {
-      'ar': 'تحدث لإضافة فاتورة أو عنصر، مثال: «فاتورة كهرباء 100 باوند» أو «أضف تفاح»',
-      'en': 'Speak to add a bill or an item, e.g. “Electricity bill 100 pounds” or “Add apples”'
+      'ar':
+          'تحدث لإضافة فاتورة أو عنصر، مثال: «فاتورة كهرباء 100 باوند» أو «أضف تفاح»',
+      'en':
+          'Speak to add a bill or an item, e.g. “Electricity bill 100 pounds” or “Add apples”'
     },
     'voiceSpeakNow': {'ar': 'تحدث الآن…', 'en': 'Speak now…'},
     'voiceListening': {'ar': 'جارٍ الاستماع…', 'en': 'Listening…'},
     'voiceHeard': {'ar': 'سمعت:', 'en': 'Heard:'},
-    'voiceNotUnderstood': {'ar': 'لم أفهم الأمر', 'en': 'I didn’t understand that'},
+    'voiceNotUnderstood': {
+      'ar': 'لم أفهم الأمر',
+      'en': 'I didn’t understand that'
+    },
     'voiceNotUnderstoodHint': {
       'ar': 'جرّب أن تقول مثلاً:',
       'en': 'Try saying, for example:'
@@ -311,10 +374,7 @@ class AppStrings {
       'ar': 'اسم القسم بالإنجليزية',
       'en': 'Section name in English'
     },
-    'itemNameAr': {
-      'ar': 'اسم العنصر بالعربية',
-      'en': 'Item name in Arabic'
-    },
+    'itemNameAr': {'ar': 'اسم العنصر بالعربية', 'en': 'Item name in Arabic'},
     'itemNameEn': {
       'ar': 'اسم العنصر بالإنجليزية',
       'en': 'Item name in English'
@@ -333,10 +393,7 @@ class AppStrings {
       'ar': 'إضافة نوع فاتورة جديد',
       'en': 'Add a custom bill type'
     },
-    'billTypeNameAr': {
-      'ar': 'اسم النوع بالعربية',
-      'en': 'Type name in Arabic'
-    },
+    'billTypeNameAr': {'ar': 'اسم النوع بالعربية', 'en': 'Type name in Arabic'},
     'billTypeNameEn': {
       'ar': 'اسم النوع بالإنجليزية',
       'en': 'Type name in English'
@@ -346,10 +403,7 @@ class AppStrings {
     'deleteSection': {'ar': 'حذف القسم', 'en': 'Delete section'},
     'deleteItem': {'ar': 'حذف العنصر', 'en': 'Delete item'},
     'deleteBillType': {'ar': 'حذف نوع الفاتورة', 'en': 'Delete bill type'},
-    'resetName': {
-      'ar': 'إعادة الاسم الأصلي',
-      'en': 'Reset to original name'
-    },
+    'resetName': {'ar': 'إعادة الاسم الأصلي', 'en': 'Reset to original name'},
     'deleted': {'ar': 'تم الحذف', 'en': 'Deleted'},
     'nameReset': {
       'ar': 'تمت إعادة الاسم الأصلي',
@@ -364,7 +418,8 @@ class AppStrings {
       'en': 'Delete "{name}" from the list?'
     },
     'confirmDeleteBillType': {
-      'ar': 'هل تريد حذف نوع الفاتورة "{name}"؟ ستصبح الفواتير التي تستخدمه من نوع "أخرى".',
+      'ar':
+          'هل تريد حذف نوع الفاتورة "{name}"؟ ستصبح الفواتير التي تستخدمه من نوع "أخرى".',
       'en': 'Delete the bill type "{name}"? Bills using it will become "Other".'
     },
     'renameSection': {'ar': 'إعادة تسمية القسم', 'en': 'Rename section'},
@@ -475,15 +530,13 @@ class AppStrings {
     'كاش': 'نقدًا',
   };
 
-  static String categoryDisplay(String stored) =>
-      isArabic
-          ? (_categoryAr[stored] ?? stored)
-          : (_categoryEn[stored] ?? stored);
+  static String categoryDisplay(String stored) => isArabic
+      ? (_categoryAr[stored] ?? stored)
+      : (_categoryEn[stored] ?? stored);
 
-  static String paymentDisplay(String stored) =>
-      isArabic
-          ? (_paymentAr[stored] ?? stored)
-          : (_paymentEn[stored] ?? stored);
+  static String paymentDisplay(String stored) => isArabic
+      ? (_paymentAr[stored] ?? stored)
+      : (_paymentEn[stored] ?? stored);
 
   /// تجاوز إعادة تسمية عنصر جاهز، إن وُجد، بالاسم المعروض.
   static String _overrideDisplay(
@@ -563,13 +616,33 @@ class AppStrings {
   // ---------- Month names ----------
 
   static const List<String> _monthNamesAr = [
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
   ];
 
   static const List<String> _monthNamesEn = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
   static String monthName(int year, int month) {
@@ -579,20 +652,17 @@ class AppStrings {
 
   // ---------- Parameterized strings ----------
 
-  static String overBudgetBy(String amount) => isArabic
-      ? 'تجاوزت الميزانية بمبلغ $amount'
-      : 'Over budget by $amount';
+  static String overBudgetBy(String amount) =>
+      isArabic ? 'تجاوزت الميزانية بمبلغ $amount' : 'Over budget by $amount';
 
-  static String budgetRemaining(String amount) => isArabic
-      ? 'المتبقي من الميزانية: $amount'
-      : 'Budget remaining: $amount';
+  static String budgetRemaining(String amount) =>
+      isArabic ? 'المتبقي من الميزانية: $amount' : 'Budget remaining: $amount';
 
   static String spentLabel(String amount) =>
       isArabic ? 'المصروف: $amount' : 'Spent: $amount';
 
-  static String expenseCount(int n) => isArabic
-      ? 'عدد المصروفات: $n'
-      : (n == 1 ? '1 expense' : '$n expenses');
+  static String expenseCount(int n) =>
+      isArabic ? 'عدد المصروفات: $n' : (n == 1 ? '1 expense' : '$n expenses');
 
   static String confirmDeleteExpense(String amount) => isArabic
       ? 'هل تريد حذف هذا المصروف ($amount)؟'
@@ -608,19 +678,43 @@ class AppStrings {
           ? 'Do you want to clear 1 purchased item?'
           : 'Do you want to clear $n purchased items?');
 
-  static String dueDayText(int day) => isArabic
-      ? 'يوم $day من كل شهر'
-      : 'Day $day of every month';
+  static String dueDayText(int day) =>
+      isArabic ? 'يوم $day من كل شهر' : 'Day $day of every month';
 
-  static String itemsCount(int n) => isArabic
-      ? '$n عنصر'
-      : (n == 1 ? '1 item' : '$n items');
+  static String itemsCount(int n) =>
+      isArabic ? '$n عنصر' : (n == 1 ? '1 item' : '$n items');
 
   static String scannedItemsAdded(int n) => isArabic
       ? 'تمت إضافة $n من العناصر المشتراة.'
-      : (n == 1
-          ? 'Added 1 purchased item.'
-          : 'Added $n purchased items.');
+      : (n == 1 ? 'Added 1 purchased item.' : 'Added $n purchased items.');
+
+  /// ملخص مراجعة كشف الحساب: للاستيراد / مكررة / واردة متجاهلة،
+  /// وأسطر غير محللة إن وُجدت.
+  static String bankImportSummary({
+    required int toImport,
+    required int duplicates,
+    required int creditsIgnored,
+    required int malformed,
+  }) {
+    final parts = isArabic
+        ? <String>[
+            '$toImport للاستيراد',
+            '$duplicates مكررة ستُتخطى',
+            '$creditsIgnored واردة ستُتجاهل',
+            if (malformed > 0) '$malformed لم تُحلَّل',
+          ]
+        : <String>[
+            '$toImport to import',
+            '$duplicates duplicates skipped',
+            '$creditsIgnored credits ignored',
+            if (malformed > 0) '$malformed not recognised',
+          ];
+    return parts.join(isArabic ? ' • ' : ' • ');
+  }
+
+  static String bankImportedCount(int n) => isArabic
+      ? 'تم استيراد $n من المعاملات.'
+      : (n == 1 ? 'Imported 1 transaction.' : 'Imported $n transactions.');
 
   static String supplySubtitle(String category, int quantity) => isArabic
       ? '$category • الكمية: $quantity'
