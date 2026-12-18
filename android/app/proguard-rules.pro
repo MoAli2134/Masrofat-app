@@ -12,3 +12,9 @@
 -dontwarn com.google.mlkit.vision.text.**
 -keep class com.google.mlkit.common.** { *; }
 -dontwarn com.google.mlkit.**
+
+# PDFBox (via read_pdf_text) loads some font/filter classes
+# reflectively when extracting text from bank statement PDFs;
+# keep its classes intact under R8 minification.
+-keep class com.tom_roush.pdfbox.** { *; }
+-dontwarn com.tom_roush.pdfbox.**
