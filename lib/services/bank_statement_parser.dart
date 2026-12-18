@@ -95,8 +95,7 @@ bool _isDateLikeLine(String line) => _pdfDateToken
     .allMatches(line)
     .any((match) => parseBankDate(match.group(0)!) != null);
 
-bool _isAmountLikeLine(String line) =>
-    _pdfAmountTokenStrict.hasMatch(line);
+bool _isAmountLikeLine(String line) => _pdfAmountTokenStrict.hasMatch(line);
 
 /// بداية منطقة المعاملات في الأسطر المستخرجة، حتى تبدأ عيّنة
 /// التشخيص من جدول المعاملات لا من ترويسة الكشف (الاسم
@@ -695,8 +694,7 @@ DateTime? parseBankDate(
 /// ملتصقة أو منفصلة (2.00DR و2.00 DR)، وسالب في النهاية (2.00-).
 double? parseBankAmount(String text) {
   // إزالة £ والمسافات أولاً حتى تعمل بقية الفحوص على صورة واحدة.
-  var value =
-      text.trim().toUpperCase().replaceAll('£', '').replaceAll(' ', '');
+  var value = text.trim().toUpperCase().replaceAll('£', '').replaceAll(' ', '');
   if (value.isEmpty) return null;
   var negative = false;
   if (value.startsWith('(') && value.endsWith(')')) {
@@ -1585,6 +1583,45 @@ BankStatementParseResult parseLloydsPdfText(String text) {
   final creditTotal = processed.creditTotal;
   malformedCount += processed.malformedCount;
 
+  // استخراج PDF الموسوم (كل خلية يسبقها عنوان عمودها) شكل
+  // حتمي متى تكرر تسلسل العناوين، فيتقدّم على التفسيرات
+  // الاحتمالية متى فسّر أغلب كتله. تسلسل واحد فقط لا يُقبل
+  // إلا إن فسّر أكثر من التحليل سطراً بسطر، حتى لا تلتقط
+  // ترويسة أعمدة عابرة في استخراج خلية في كل سطر.
+  final labeled = _tryLabeledPdfReconstruction(
+    lines: tableLines,
+    openingBalance: openingBalance,
+    statementEnd: statementEnd,
+  );
+  if (labeled != null) {
+    final labeledTotal =
+        labeled.processed.transactions.length + labeled.processed.creditCount;
+    final lineTotalForLabeled = transactions.length + creditCount;
+    final explainsMost =
+        labeledTotal > 0 && labeledTotal >= labeled.processed.malformedCount;
+    final repeated = labeled.sequenceCount >= 2;
+    if (explainsMost &&
+        (repeated ||
+            labeledTotal > lineTotalForLabeled ||
+            (labeledTotal == lineTotalForLabeled &&
+                labeled.processed.malformedCount < malformedCount))) {
+      return BankStatementParseResult(
+        transactions: labeled.processed.transactions,
+        creditCount: labeled.processed.creditCount,
+        creditTotal: labeled.processed.creditTotal,
+        malformedCount: labeled.processed.malformedCount,
+        source: BankStatementSource.lloydsPdf,
+        diagnostic: _buildDiagnostic(
+          fileType: 'PDF',
+          nonEmptyLines: nonEmptyLines,
+          unparsed: labeled.processed.malformedCount,
+          credits: labeled.processed.creditCount,
+          spending: labeled.processed.transactions.length,
+        ),
+      );
+    }
+  }
+
   // تحليل سطراً بسطر لم يجد شيئاً، أو وجد قليلاً مع أسطر غير
   // محللة كثيرة (في الاستخراج العمودي يمتص آخر سطر تاريخ أول
   // مبلغ فيبدو كمعاملة واحدة زائفة): جرّب إعادة البناء العمودي
@@ -1614,7 +1651,9 @@ BankStatementParseResult parseLloydsPdfText(String text) {
     );
     final blockTotal =
         block == null ? 0 : block.transactions.length + block.creditCount;
-    if (rebuilt != null && columnTotal > lineTotal && columnTotal >= blockTotal) {
+    if (rebuilt != null &&
+        columnTotal > lineTotal &&
+        columnTotal >= blockTotal) {
       return BankStatementParseResult(
         transactions: rebuilt.transactions,
         creditCount: rebuilt.creditCount,
@@ -1680,6 +1719,436 @@ BankStatementParseResult parseLloydsPdfText(String text) {
       credits: creditCount,
       spending: transactions.length,
     ),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// الاستخراج الموسوم: عنوان عمود قبل كل خلية (PDF موسوم من Lloyds)
+// ---------------------------------------------------------------------------
+
+enum _LabeledField { date, description, type, moneyIn, moneyOut, balance }
+
+/// كتلة معاملة واحدة في الاستخراج الموسوم، قبل حسم الاتجاه.
+class _LabeledBlock {
+  final int lineIndex;
+  DateTime? date;
+  final List<String> descriptionLines = [];
+  String type = '';
+  bool moneyInSeen = false;
+  bool moneyOutSeen = false;
+  bool moneyInBlank = false;
+  bool moneyOutBlank = false;
+  double? moneyIn;
+  double? moneyOut;
+  bool balanceSeen = false;
+  double? balance;
+  bool invalid = false;
+  int lastFieldOrder = -1;
+
+  _LabeledBlock(this.lineIndex);
+
+  bool get hasAnyValue =>
+      date != null ||
+      descriptionLines.isNotEmpty ||
+      type.isNotEmpty ||
+      moneyIn != null ||
+      moneyOut != null ||
+      balance != null;
+
+  String get description => descriptionLines.join(' ').trim();
+}
+
+typedef _LabeledRebuild = ({_PdfProcessed processed, int sequenceCount});
+
+/// إزالة نقطة أخيرة واحدة يضيفها الاستخراج الموسوم إلى كل
+/// سطر قيمة ("02 Nov 26." و"2.00." و"Temu.com.").
+String _stripOneTrailingPeriod(String value) {
+  final trimmed = value.trim();
+  return trimmed.endsWith('.')
+      ? trimmed.substring(0, trimmed.length - 1).trimRight()
+      : trimmed;
+}
+
+/// سطر عنوان عمود في الاستخراج الموسوم، مع قيمة ملتصقة
+/// اختيارية. الخلية الفارغة تأتي "Money In (£)blank." في
+/// السطر نفسه، والممتلئة عنواناً ثم قيمة في السطر التالي.
+({_LabeledField field, bool blank, String inlineValue})? _labeledFieldOf(
+  String line,
+) {
+  final upper = line.trim().toUpperCase();
+  switch (upper) {
+    case 'DATE':
+      return (field: _LabeledField.date, blank: false, inlineValue: '');
+    case 'DESCRIPTION':
+      return (
+        field: _LabeledField.description,
+        blank: false,
+        inlineValue: '',
+      );
+    case 'TYPE':
+      return (field: _LabeledField.type, blank: false, inlineValue: '');
+  }
+  final money = RegExp(r'^MONEY (IN|OUT) \(£\)\s*(.*)$').firstMatch(upper);
+  if (money != null) {
+    final inline = money.group(2)!.trim();
+    return (
+      field: money.group(1) == 'IN'
+          ? _LabeledField.moneyIn
+          : _LabeledField.moneyOut,
+      blank: inline == 'BLANK' || inline == 'BLANK.',
+      inlineValue: inline == 'BLANK' || inline == 'BLANK.' ? '' : inline,
+    );
+  }
+  final balance = RegExp(r'^BALANCE \(£\)\s*(.*)$').firstMatch(upper);
+  if (balance != null) {
+    final inline = balance.group(1)!.trim();
+    return (
+      field: _LabeledField.balance,
+      blank: inline == 'BLANK' || inline == 'BLANK.',
+      inlineValue: inline == 'BLANK' || inline == 'BLANK.' ? '' : inline,
+    );
+  }
+  return null;
+}
+
+int _labeledFieldOrder(_LabeledField field) => switch (field) {
+      _LabeledField.date => 0,
+      _LabeledField.description => 1,
+      _LabeledField.type => 2,
+      _LabeledField.moneyIn => 3,
+      _LabeledField.moneyOut => 4,
+      _LabeledField.balance => 5,
+    };
+
+/// عدد تسلسلات العناوين الكاملة Description ثم Type ثم
+/// Money In ثم Money Out ثم Balance، بترتيبها، قبل مفتاح
+/// أنواع المعاملات. تكرار التسلسل علامة الاستخراج الموسوم.
+int _labeledSequenceCount(List<String> lines) {
+  const sequence = [
+    _LabeledField.description,
+    _LabeledField.type,
+    _LabeledField.moneyIn,
+    _LabeledField.moneyOut,
+    _LabeledField.balance,
+  ];
+  var position = 0;
+  var count = 0;
+  for (final line in lines) {
+    if (line.toUpperCase().contains('TRANSACTION TYPES')) break;
+    final label = _labeledFieldOf(line);
+    if (label == null) continue;
+    if (label.field == sequence[position]) {
+      position++;
+      if (position == sequence.length) {
+        count++;
+        position = 0;
+      }
+    } else if (label.field == _LabeledField.description) {
+      position = 1;
+    }
+  }
+  return count;
+}
+
+/// تحليل الاستخراج الموسوم حتمياً بآلة حالات على أزواج
+/// عنوان/قيمة. الاتجاه من جانب Money In/Out غير الفارغ،
+/// ويتحقق منه حساب الرصيد ورمز النوع؛ عند تعارض حقيقي
+/// يغلب حساب الرصيد. الجانبان فارغان، أو ممتلئان بلا حسم
+/// حسابي، يُعدّان غير محللين ولا يُخمَّنان.
+_LabeledRebuild? _tryLabeledPdfReconstruction({
+  required List<String> lines,
+  required double? openingBalance,
+  required DateTime? statementEnd,
+}) {
+  final sequenceCount = _labeledSequenceCount(lines);
+  if (sequenceCount == 0) return null;
+
+  final blocks = <_LabeledBlock>[];
+  _LabeledBlock? current;
+  _LabeledField? awaiting;
+
+  void finishCurrent({bool discardValueless = false}) {
+    final block = current;
+    if (block != null && !(discardValueless && !block.hasAnyValue)) {
+      blocks.add(block);
+    }
+    current = null;
+    awaiting = null;
+  }
+
+  _LabeledBlock startBlock(int lineIndex) {
+    final block = _LabeledBlock(lineIndex);
+    current = block;
+    awaiting = null;
+    return block;
+  }
+
+  bool nextNonEmptyIsDescription(int index) {
+    for (var j = index + 1; j < lines.length; j++) {
+      if (lines[j].isEmpty) continue;
+      return _labeledFieldOf(lines[j])?.field == _LabeledField.description;
+    }
+    return false;
+  }
+
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (line.isEmpty) continue;
+    final upper = line.toUpperCase();
+    if (upper.contains('TRANSACTION TYPES')) {
+      finishCurrent(discardValueless: true);
+      break;
+    }
+    // عناوين الصفحات وتكرارها بين الكتل ليست قيماً.
+    if (upper.contains('YOUR TRANSACTIONS') ||
+        upper.contains('CONTINUED ON NEXT PAGE')) {
+      continue;
+    }
+
+    final label = _labeledFieldOf(line);
+    if (label != null) {
+      final field = label.field;
+      if (field == _LabeledField.date) {
+        // ترويسة أعمدة بلا قيم تُرمى؛ كتلة ناقصة بقيم تُعدّ.
+        finishCurrent(discardValueless: true);
+        final block = startBlock(i);
+        block.lastFieldOrder = _labeledFieldOrder(field);
+        awaiting = field;
+        continue;
+      }
+
+      var block = current;
+      if (block == null) {
+        block = startBlock(i);
+      } else if (_labeledFieldOrder(field) <= block.lastFieldOrder) {
+        // عنوان مكرر أو خارج الترتيب: كتلة تالية بلا عنوان
+        // تاريخ، أو ترويسة أعمدة مكررة بلا قيم.
+        finishCurrent(discardValueless: true);
+        block = startBlock(i);
+      } else if (awaiting != null && awaiting != _LabeledField.description) {
+        // قيمة أساسية مفقودة قبل العنوان التالي. النوع
+        // والرصيد اختياريان للحسم، فغيابهما لا يفسد الكتلة.
+        if (awaiting == _LabeledField.date ||
+            awaiting == _LabeledField.moneyIn ||
+            awaiting == _LabeledField.moneyOut) {
+          block.invalid = true;
+        }
+      }
+      block.lastFieldOrder = _labeledFieldOrder(field);
+      awaiting = field;
+
+      switch (field) {
+        case _LabeledField.description:
+        case _LabeledField.type:
+        case _LabeledField.date:
+          break;
+        case _LabeledField.moneyIn:
+          block.moneyInSeen = true;
+          block.moneyInBlank = label.blank;
+          if (label.blank) {
+            awaiting = null;
+          } else if (label.inlineValue.isNotEmpty) {
+            block.moneyIn =
+                parseBankAmount(_stripOneTrailingPeriod(label.inlineValue));
+            if (block.moneyIn == null) block.invalid = true;
+            awaiting = null;
+          }
+        case _LabeledField.moneyOut:
+          block.moneyOutSeen = true;
+          block.moneyOutBlank = label.blank;
+          if (label.blank) {
+            awaiting = null;
+          } else if (label.inlineValue.isNotEmpty) {
+            block.moneyOut =
+                parseBankAmount(_stripOneTrailingPeriod(label.inlineValue));
+            if (block.moneyOut == null) block.invalid = true;
+            awaiting = null;
+          }
+        case _LabeledField.balance:
+          block.balanceSeen = true;
+          if (label.blank) {
+            awaiting = null;
+            finishCurrent();
+          } else if (label.inlineValue.isNotEmpty) {
+            block.balance =
+                parseBankAmount(_stripOneTrailingPeriod(label.inlineValue));
+            awaiting = null;
+            finishCurrent();
+          }
+      }
+      continue;
+    }
+
+    // سطر قيمة.
+    final value = _stripOneTrailingPeriod(line);
+    final block = current;
+    if (awaiting != null && block != null) {
+      switch (awaiting!) {
+        case _LabeledField.date:
+          block.date = parseBankDate(value, statementEnd: statementEnd);
+          if (block.date == null) block.invalid = true;
+          awaiting = null;
+        case _LabeledField.description:
+          if (value.isNotEmpty) block.descriptionLines.add(value);
+        // الوصف قد يمتد أكثر من سطر؛ العنوان التالي ينهيه.
+        case _LabeledField.type:
+          block.type = value.toUpperCase();
+          awaiting = null;
+        case _LabeledField.moneyIn:
+          if (value.toUpperCase() == 'BLANK') {
+            block.moneyInBlank = true;
+          } else {
+            block.moneyIn = parseBankAmount(value);
+            if (block.moneyIn == null) block.invalid = true;
+          }
+          awaiting = null;
+        case _LabeledField.moneyOut:
+          if (value.toUpperCase() == 'BLANK') {
+            block.moneyOutBlank = true;
+          } else {
+            block.moneyOut = parseBankAmount(value);
+            if (block.moneyOut == null) block.invalid = true;
+          }
+          awaiting = null;
+        case _LabeledField.balance:
+          if (value.toUpperCase() != 'BLANK') {
+            block.balance = parseBankAmount(value);
+          }
+          awaiting = null;
+          finishCurrent();
+      }
+      continue;
+    }
+
+    // أول كتلة قد تفقد عنوان Date ويبقى سطر التاريخ وحده
+    // قبل عنوان Description. التسامح نفسه ينفع أي كتلة
+    // لاحقة فقدت عنوان تاريخها بعد كتلة مكتملة الجانبين.
+    final standaloneDate = parseBankDate(value, statementEnd: statementEnd);
+    if (standaloneDate != null && nextNonEmptyIsDescription(i)) {
+      if (current == null) {
+        final started = startBlock(i);
+        started.date = standaloneDate;
+        started.lastFieldOrder = _labeledFieldOrder(_LabeledField.date);
+      } else if (current!.moneyOutSeen) {
+        finishCurrent(discardValueless: true);
+        final started = startBlock(i);
+        started.date = standaloneDate;
+        started.lastFieldOrder = _labeledFieldOrder(_LabeledField.date);
+      }
+    }
+    // ما عدا ذلك: ملخص وترويسة وتذييل خارج الكتل، يُتجاهل.
+  }
+  finishCurrent(discardValueless: true);
+  if (blocks.isEmpty) return null;
+
+  // حساب الرصيد بترتيب زمني، والنتائج بترتيب المستند.
+  final datedBlocks = blocks.where((b) => b.date != null).toList();
+  final descending = datedBlocks.length > 1 &&
+      datedBlocks.first.date!.isAfter(datedBlocks.last.date!);
+  final chronologicalIndices = [
+    for (var i = 0; i < blocks.length; i++) i,
+  ];
+  if (descending) {
+    final reversed = chronologicalIndices.reversed.toList();
+    chronologicalIndices
+      ..clear()
+      ..addAll(reversed);
+  }
+
+  final transactionsByIndex = <int, BankStatementTransaction>{};
+  var creditCount = 0;
+  var creditTotal = 0.0;
+  var malformedCount = 0;
+  double? previousBalance = openingBalance;
+
+  for (final index in chronologicalIndices) {
+    final block = blocks[index];
+    final description = block.description;
+    final moneyIn = block.moneyIn?.abs() ?? 0.0;
+    final moneyOut = block.moneyOut?.abs() ?? 0.0;
+    final missingMoneyValue = (block.moneyInSeen &&
+            !block.moneyInBlank &&
+            block.moneyIn == null) ||
+        (block.moneyOutSeen && !block.moneyOutBlank && block.moneyOut == null);
+    final noMoneySide = !block.moneyInSeen && !block.moneyOutSeen;
+
+    if (block.invalid ||
+        block.date == null ||
+        description.isEmpty ||
+        missingMoneyValue ||
+        noMoneySide ||
+        (moneyIn <= 0 && moneyOut <= 0)) {
+      malformedCount++;
+      if (block.balance != null) previousBalance = block.balance;
+      continue;
+    }
+
+    bool? isCredit;
+    double? amount;
+    if (moneyIn > 0 && moneyOut > 0) {
+      // جانبان ممتلئان: حساب الرصيد وحده يحسم، وإلا لا تخمين.
+      final prev = previousBalance;
+      final balance = block.balance;
+      if (prev != null && balance != null) {
+        final inMatches = ((prev + moneyIn) - balance).abs() < 0.011;
+        final outMatches = ((prev - moneyOut) - balance).abs() < 0.011;
+        if (inMatches && !outMatches) {
+          isCredit = true;
+          amount = moneyIn;
+        } else if (outMatches && !inMatches) {
+          isCredit = false;
+          amount = moneyOut;
+        }
+      }
+    } else {
+      isCredit = moneyIn > 0;
+      amount = isCredit ? moneyIn : moneyOut;
+      final prev = previousBalance;
+      final balance = block.balance;
+      if (prev != null && balance != null) {
+        final labeledMatches = isCredit
+            ? ((prev + amount) - balance).abs() < 0.011
+            : ((prev - amount) - balance).abs() < 0.011;
+        final oppositeMatches = isCredit
+            ? ((prev - amount) - balance).abs() < 0.011
+            : ((prev + amount) - balance).abs() < 0.011;
+        // تعارض حقيقي مع حساب الرصيد: الحساب يغلب العنوان
+        // ورمز النوع. إن لم يطابق أيٌّ منهما بقي العنوان
+        // الصريح، فقد يكون الرصيد السابق نفسه غير مؤكد.
+        if (!labeledMatches && oppositeMatches) isCredit = !isCredit;
+      }
+    }
+
+    if (block.balance != null) previousBalance = block.balance;
+    if (isCredit == null || amount == null || amount <= 0) {
+      malformedCount++;
+      continue;
+    }
+    if (isCredit) {
+      creditCount++;
+      creditTotal += amount;
+    } else {
+      transactionsByIndex[index] = _makeTransaction(
+        date: block.date!,
+        description: description,
+        amount: amount,
+        type: block.type,
+        source: BankStatementSource.lloydsPdf,
+      );
+    }
+  }
+
+  return (
+    processed: (
+      transactions: [
+        for (var i = 0; i < blocks.length; i++)
+          if (transactionsByIndex.containsKey(i)) transactionsByIndex[i]!,
+      ],
+      creditCount: creditCount,
+      creditTotal: creditTotal,
+      malformedCount: malformedCount,
+    ),
+    sequenceCount: sequenceCount,
   );
 }
 
@@ -1775,7 +2244,8 @@ _PdfProcessed? _tryBlockReconstruction({
 
     final dateMatch = _pdfDateAtStart.firstMatch(line);
     if (dateMatch != null) {
-      final date = parseBankDate(dateMatch.group(1)!, statementEnd: statementEnd);
+      final date =
+          parseBankDate(dateMatch.group(1)!, statementEnd: statementEnd);
       if (date == null) {
         strayMalformed++;
         continue;
@@ -1817,8 +2287,7 @@ _PdfProcessed? _tryBlockReconstruction({
     if (current.amounts.length >= 2) {
       // كتلة سابقة مكتملة الخلايا وسطر نص جديد: معاملة تالية
       // في اليوم نفسه بلا تاريخ مطبوع (تواريخ مجمّعة).
-      final (description, amounts, suffixes) =
-          _splitTrailingAmounts(line);
+      final (description, amounts, suffixes) = _splitTrailingAmounts(line);
       if (description.isEmpty) {
         strayMalformed++;
         continue;
@@ -1834,11 +2303,9 @@ _PdfProcessed? _tryBlockReconstruction({
     } else {
       // تكملة وصف قبل اكتمال الخلايا، وقد تحمل المبالغ في
       // سطرها الثاني.
-      final (description, amounts, suffixes) =
-          _splitTrailingAmounts(line);
+      final (description, amounts, suffixes) = _splitTrailingAmounts(line);
       if (description.isNotEmpty && !_isPlaceholderText(description)) {
-        current.description =
-            '${current.description} $description'.trim();
+        current.description = '${current.description} $description'.trim();
       }
       if (amounts.isNotEmpty) {
         current.amounts.addAll(amounts);
@@ -2049,8 +2516,8 @@ _ColumnRebuild? _tryColumnOrderReconstruction({
       final startsLowercase = RegExp(r'^[a-z]').hasMatch(fragment);
       // وصف يبدأ بأرقام طويلة ثم نص (دفعات منافع) وصف كامل
       // لا تكملة؛ التكملة الرقمية قصيرة عادة (رقم متجر ومكان).
-      final startsDigit = RegExp(r'^\d').hasMatch(fragment) &&
-          fragment.split(' ').length <= 2;
+      final startsDigit =
+          RegExp(r'^\d').hasMatch(fragment) && fragment.split(' ').length <= 2;
       final previousOpen = RegExp(r'[-&/]$').hasMatch(previous.trim());
       if (startsLowercase || startsDigit || previousOpen) {
         descriptions = [
@@ -2100,8 +2567,7 @@ _ColumnRebuild? _tryColumnOrderReconstruction({
         if (prev == null) {
           // أول معاملة بلا رصيد افتتاحي: الاتجاه من تلميح فقط،
           // وإلا غموض لا يُخمَّن.
-          isCredit[i] =
-              _directionHint(chronoPairs[i], chronoDescriptions[i]);
+          isCredit[i] = _directionHint(chronoPairs[i], chronoDescriptions[i]);
           if (isCredit[i] == null) return null;
         } else {
           final delta = balance - prev;
