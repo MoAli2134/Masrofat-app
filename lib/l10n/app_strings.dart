@@ -267,6 +267,14 @@ class AppStrings {
       'ar': 'الأسطر المستخرجة',
       'en': 'Lines extracted'
     },
+    'bankDiagnosticDateLines': {
+      'ar': 'أسطر فيها تاريخ',
+      'en': 'Lines with a date'
+    },
+    'bankDiagnosticAmountLines': {
+      'ar': 'أسطر فيها مبلغ',
+      'en': 'Lines with an amount'
+    },
     'bankDiagnosticUnparsed': {
       'ar': 'أسطر لم تُحلَّل',
       'en': 'Lines not recognised'
@@ -283,9 +291,13 @@ class AppStrings {
       'ar': 'أُعيد بناء المعاملات من أعمدة الكشف.',
       'en': 'Transactions were rebuilt from the statement columns.'
     },
+    'bankDiagnosticBlockFallback': {
+      'ar': 'أُعيد بناء المعاملات من كتل أسطر الكشف.',
+      'en': 'Transactions were rebuilt from statement row blocks.'
+    },
     'bankDiagnosticSample': {
-      'ar': 'أول الأسطر (الأرقام مخفية)',
-      'en': 'First lines (digits hidden)'
+      'ar': 'أسطر المعاملات (الأرقام مخفية)',
+      'en': 'Transaction lines (digits hidden)'
     },
     'bankCopyDiagnostic': {'ar': 'نسخ التشخيص', 'en': 'Copy diagnostic'},
     'bankDiagnosticCopied': {
