@@ -8,6 +8,7 @@ import '../l10n/app_strings.dart';
 import '../models/models.dart';
 import '../services/bank_statement_parser.dart';
 import '../services/database_helper.dart';
+import '../widgets/bank_import_diagnostic.dart';
 
 class BankStatementReviewScreen extends StatefulWidget {
   final BankStatementParseResult result;
@@ -88,6 +89,19 @@ class _BankStatementReviewScreenState extends State<BankStatementReviewScreen> {
                   key: const ValueKey('bank_import_summary'),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
+                if (result.diagnostic != null)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      key: const ValueKey('bank_diagnostic_button'),
+                      onPressed: () => showBankImportDiagnosticDialog(
+                        context,
+                        diagnostic: result.diagnostic!,
+                      ),
+                      icon: const Icon(Icons.info_outline, size: 18),
+                      label: Text(AppStrings.t('bankDiagnosticTitle')),
+                    ),
+                  ),
               ],
             ),
           ),
