@@ -1,7 +1,7 @@
 name: masrofat
 description: "مصروفات البيت - تطبيق لتتبع مصروفات البيت والفواتير ومستلزمات البيت"
 publish_to: 'none'
-version: 1.5.1+11
+version: 1.6.0+12
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -19,6 +19,8 @@ dependencies:
   speech_to_text: ^6.6.0
   image_picker: ^1.1.2
   google_mlkit_text_recognition: ^0.15.0
+  file_picker: ^8.1.2
+  read_pdf_text: ^0.3.1
 
 dev_dependencies:
   flutter_test:
