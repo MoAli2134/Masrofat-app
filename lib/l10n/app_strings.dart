@@ -246,6 +246,52 @@ class AppStrings {
       'ar': 'تعذّر استيراد كشف الحساب. حاول مرة أخرى.',
       'en': 'Could not import the bank statement. Please try again.'
     },
+    'bankImportNoText': {
+      'ar':
+          'تعذّرت قراءة أي نص من ملف PDF هذا. قد يكون صورة ممسوحة ضوئياً؛ جرّب تنزيل الكشف مرة أخرى من تطبيق البنك.',
+      'en':
+          "Couldn't read any text from this PDF. It may be a scanned image; try downloading the statement again from your bank app."
+    },
+    'bankDiagnosticTitle': {
+      'ar': 'تفاصيل التشخيص',
+      'en': 'Diagnostic details'
+    },
+    'bankDiagnosticHint': {
+      'ar':
+          'الأرقام مخفية بنقاط، فيمكنك تصوير هذه التفاصيل وإرسالها بأمان.',
+      'en':
+          'Digits are hidden with dots, so you can safely screenshot and share these details.'
+    },
+    'bankDiagnosticFileType': {'ar': 'نوع الملف', 'en': 'File type'},
+    'bankDiagnosticLines': {
+      'ar': 'الأسطر المستخرجة',
+      'en': 'Lines extracted'
+    },
+    'bankDiagnosticUnparsed': {
+      'ar': 'أسطر لم تُحلَّل',
+      'en': 'Lines not recognised'
+    },
+    'bankDiagnosticCredits': {
+      'ar': 'معاملات واردة وُجدت',
+      'en': 'Money-in transactions found'
+    },
+    'bankDiagnosticSpending': {
+      'ar': 'معاملات إنفاق وُجدت',
+      'en': 'Spending transactions found'
+    },
+    'bankDiagnosticFallback': {
+      'ar': 'أُعيد بناء المعاملات من أعمدة الكشف.',
+      'en': 'Transactions were rebuilt from the statement columns.'
+    },
+    'bankDiagnosticSample': {
+      'ar': 'أول الأسطر (الأرقام مخفية)',
+      'en': 'First lines (digits hidden)'
+    },
+    'bankCopyDiagnostic': {'ar': 'نسخ التشخيص', 'en': 'Copy diagnostic'},
+    'bankDiagnosticCopied': {
+      'ar': 'تم نسخ التشخيص.',
+      'en': 'Diagnostic copied.'
+    },
     'ok': {'ar': 'حسناً', 'en': 'OK'},
     // Reports
     'monthlyReports': {'ar': 'التقارير الشهرية', 'en': 'Monthly reports'},
