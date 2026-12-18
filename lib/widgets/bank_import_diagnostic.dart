@@ -1,6 +1,8 @@
-// عرض تشخيص استيراد كشف الحساب: أعداد وأول الأسطر المستخرجة
-// مع إخفاء كل رقم بنقطة، وزر لنسخ التشخيص. الأسطر تصل هنا
-// مخفية الأرقام أصلاً من المحلّل، فالعرض آمن للتصوير والمشاركة.
+// عرض تشخيص استيراد كشف الحساب: أعداد وأسطر من منطقة
+// المعاملات مع إخفاء كل رقم بنقطة، وزر لنسخ التشخيص. الأسطر
+// تصل هنا مخفية الأرقام أصلاً من المحلّل، فالعرض آمن
+// للتصوير والمشاركة، وأسطر الترويسة (الاسم والعنوان)
+// لا تدخل العيّنة أصلاً.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,10 +18,14 @@ String formatBankImportDiagnostic(BankImportDiagnostic diagnostic) {
     'Mo House — ${AppStrings.t('bankDiagnosticTitle')}',
     '${AppStrings.t('bankDiagnosticFileType')}: ${d.fileType}',
     '${AppStrings.t('bankDiagnosticLines')}: ${d.extractedLineCount}',
+    '${AppStrings.t('bankDiagnosticDateLines')}: ${d.dateLikeLineCount}',
+    '${AppStrings.t('bankDiagnosticAmountLines')}: ${d.amountLikeLineCount}',
     '${AppStrings.t('bankDiagnosticUnparsed')}: ${d.unparsedCount}',
     '${AppStrings.t('bankDiagnosticCredits')}: ${d.creditCount}',
     '${AppStrings.t('bankDiagnosticSpending')}: ${d.spendingCount}',
     if (d.usedColumnFallback) AppStrings.t('bankDiagnosticFallback'),
+    if (d.usedBlockFallback)
+      AppStrings.t('bankDiagnosticBlockFallback'),
     '${AppStrings.t('bankDiagnosticSample')}:',
     ...d.maskedSampleLines,
   ];
@@ -51,12 +57,18 @@ class BankImportDiagnosticView extends StatelessWidget {
         const SizedBox(height: 8),
         countRow('bankDiagnosticFileType', d.fileType),
         countRow('bankDiagnosticLines', '${d.extractedLineCount}'),
+        countRow('bankDiagnosticDateLines', '${d.dateLikeLineCount}'),
+        countRow('bankDiagnosticAmountLines', '${d.amountLikeLineCount}'),
         countRow('bankDiagnosticUnparsed', '${d.unparsedCount}'),
         countRow('bankDiagnosticCredits', '${d.creditCount}'),
         countRow('bankDiagnosticSpending', '${d.spendingCount}'),
         if (d.usedColumnFallback) ...[
           const SizedBox(height: 4),
           Text(AppStrings.t('bankDiagnosticFallback')),
+        ],
+        if (d.usedBlockFallback) ...[
+          const SizedBox(height: 4),
+          Text(AppStrings.t('bankDiagnosticBlockFallback')),
         ],
         if (d.maskedSampleLines.isNotEmpty) ...[
           const SizedBox(height: 8),
