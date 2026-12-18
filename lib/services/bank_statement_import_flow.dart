@@ -10,6 +10,7 @@ import 'package:read_pdf_text/read_pdf_text.dart';
 
 import '../l10n/app_strings.dart';
 import '../screens/bank_statement_review_screen.dart';
+import '../widgets/bank_import_diagnostic.dart';
 import 'bank_statement_parser.dart';
 import 'database_helper.dart';
 import 'refresh_service.dart';
@@ -65,9 +66,12 @@ Future<int?> pickAndImportBankStatement(BuildContext context) async {
     }
 
     if (result.transactions.isEmpty) {
-      await _showImportMessage(
+      // لا إنفاق: رسالة واضحة مع تشخيص آمن للمشاركة (أعداد
+      // وأسطر مخفية الأرقام) حتى نعرف سبب الفشل دون رؤية الكشف.
+      await _showImportDiagnostic(
         navigator,
         AppStrings.t('bankImportNoSpending'),
+        result.diagnostic,
       );
       return 0;
     }
@@ -89,11 +93,16 @@ Future<int?> pickAndImportBankStatement(BuildContext context) async {
     }
     return count;
   } on BankStatementParseException catch (e) {
-    await _showImportMessage(
+    await _showImportDiagnostic(
       navigator,
       AppStrings.t(
-        e.code == 'empty' ? 'bankImportEmptyFile' : 'bankImportUnrecognised',
+        switch (e.code) {
+          'empty' => 'bankImportEmptyFile',
+          'noText' => 'bankImportNoText',
+          _ => 'bankImportUnrecognised',
+        },
       ),
+      e.diagnostic,
     );
     return null;
   } catch (_) {
@@ -122,5 +131,23 @@ Future<void> _showImportMessage(
         ),
       ],
     ),
+  );
+}
+
+/// رسالة مع قسم التشخيص إن توفر، وإلا رسالة وحدها.
+Future<void> _showImportDiagnostic(
+  NavigatorState navigator,
+  String message,
+  BankImportDiagnostic? diagnostic,
+) async {
+  if (!navigator.mounted) return;
+  if (diagnostic == null) {
+    await _showImportMessage(navigator, message);
+    return;
+  }
+  await showBankImportDiagnosticDialog(
+    navigator.context,
+    message: message,
+    diagnostic: diagnostic,
   );
 }

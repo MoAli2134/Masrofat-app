@@ -21,14 +21,86 @@ class BankStatementSource {
 }
 
 /// خطأ تحليل واضح بدل الانهيار: رمز يحوَّل إلى رسالة للمستخدم.
+/// يحمل تشخيصاً آمناً للمشاركة متى توفر.
 class BankStatementParseException implements Exception {
-  /// 'empty' | 'unrecognised'
+  /// 'empty' | 'noText' | 'unrecognised'
   final String code;
-  const BankStatementParseException(this.code);
+  final BankImportDiagnostic? diagnostic;
+  const BankStatementParseException(this.code, {this.diagnostic});
 
   @override
   String toString() => 'BankStatementParseException($code)';
 }
+
+/// تشخيص آمن للمشاركة يرافق كل نتيجة أو خطأ تحليل: أعداد فقط،
+/// وأول الأسطر المستخرجة مع إخفاء كل رقم بنقطة، حتى يستطيع
+/// المستخدم تصويره وإرساله دون كشف بياناته. الإخفاء يحدث هنا
+/// عند الإنشاء داخل المحلّل، فلا يحمل أي كائن لاحق نص كشف
+/// غير مخفي أبداً.
+class BankImportDiagnostic {
+  /// 'PDF' أو 'CSV'.
+  final String fileType;
+
+  /// عدد الأسطر غير الفارغة المستخرجة من الملف.
+  final int extractedLineCount;
+
+  /// أسطر بدت كمعاملات لكن تعذّر تحليلها.
+  final int unparsedCount;
+
+  /// معاملات واردة (Money in) وُجدت وتُتجاهل عند الاستيراد.
+  final int creditCount;
+
+  /// معاملات إنفاق وُجدت.
+  final int spendingCount;
+
+  /// هل أُعيد بناء المعاملات من أعمدة الكشف (استخراج عمودي)؟
+  final bool usedColumnFallback;
+
+  /// أول 15 سطراً مستخرجاً، كل رقم فيها مستبدل بنقطة.
+  final List<String> maskedSampleLines;
+
+  const BankImportDiagnostic({
+    required this.fileType,
+    required this.extractedLineCount,
+    required this.unparsedCount,
+    required this.creditCount,
+    required this.spendingCount,
+    required this.usedColumnFallback,
+    required this.maskedSampleLines,
+  });
+}
+
+/// إخفاء كل رقم (لاتيني أو عربي مشرقي) بنقطة. يغطي المبالغ
+/// والتواريخ ورقم الحساب وكود الفرز معاً، فلا يبقى في السطر
+/// إلا الحروف وعلامات الترقيم وبنية التنسيق.
+String maskStatementDigits(String line) =>
+    line.replaceAll(RegExp(r'[0-9٠-٩]'), '•');
+
+/// أول 15 سطراً غير فارغ، مقصوصة الطول ومخفية الأرقام.
+List<String> _maskedSample(List<String> nonEmptyLines) => [
+      for (final line in nonEmptyLines.take(15))
+        maskStatementDigits(
+          line.length > 140 ? '${line.substring(0, 140)}…' : line,
+        ),
+    ];
+
+BankImportDiagnostic _buildDiagnostic({
+  required String fileType,
+  required List<String> nonEmptyLines,
+  required int unparsed,
+  required int credits,
+  required int spending,
+  bool usedColumnFallback = false,
+}) =>
+    BankImportDiagnostic(
+      fileType: fileType,
+      extractedLineCount: nonEmptyLines.length,
+      unparsedCount: unparsed,
+      creditCount: credits,
+      spendingCount: spending,
+      usedColumnFallback: usedColumnFallback,
+      maskedSampleLines: _maskedSample(nonEmptyLines),
+    );
 
 /// معاملة إنفاق واحدة مستخرجة من كشف حساب، جاهزة للمراجعة.
 class BankStatementTransaction {
@@ -84,13 +156,21 @@ class BankStatementParseResult {
 
   final String source;
 
+  /// تشخيص آمن للمشاركة (أعداد وأسطر مخفية الأرقام)، يعرضه
+  /// التطبيق عند الفشل ومن شاشة المراجعة.
+  final BankImportDiagnostic? diagnostic;
+
   const BankStatementParseResult({
     required this.transactions,
     required this.creditCount,
     required this.creditTotal,
     required this.malformedCount,
     required this.source,
+    this.diagnostic,
   });
+
+  /// هل جاءت المعاملات من إعادة البناء العمودي لا من الأسطر؟
+  bool get usedColumnFallback => diagnostic?.usedColumnFallback ?? false;
 
   int get duplicateCount => transactions.where((t) => t.isDuplicate).length;
   int get includedCount => transactions.where((t) => t.included).length;
@@ -421,6 +501,9 @@ const Map<String, int> _monthNames = {
 };
 
 DateTime? _validDate(int year, int month, int day) {
+  // سنة خارج نطاق معقول تعني أن الرقم لم يكن سنة أصلاً
+  // (رقم متجر مثلاً التُقط كسنة)، فلا نخمّن تاريخاً.
+  if (year < 1990 || year > 2100) return null;
   if (month < 1 || month > 12 || day < 1 || day > 31) return null;
   final date = DateTime(year, month, day);
   if (date.year != year || date.month != month || date.day != day) {
@@ -430,15 +513,22 @@ DateTime? _validDate(int year, int month, int day) {
 }
 
 /// تحليل تاريخ بصيغ الكشوف الشائعة:
-/// DD/MM/YYYY وDD-MM-YYYY وYYYY-MM-DD وDD MMM YYYY وDD MMM YY
-/// وDD MMM (بلا سنة، تستخدم [fallbackYear] مع تعديل ديسمبر/يناير
-/// مقابل [statementEnd] إن وُجد).
+/// DD/MM/YYYY وDD-MM-YYYY وDD.MM.YYYY وDD/MM/YY وYYYY-MM-DD
+/// وDD MMM YYYY وDD MMM YY وDD MMM (بلا سنة، تستخدم
+/// [fallbackYear] مع تعديل ديسمبر/يناير مقابل [statementEnd]
+/// إن وُجد) وMMM DD, YYYY وMMM DD، مع لاحقة ترتيبية اختيارية
+/// (18th Dec 2026).
 DateTime? parseBankDate(
   String text, {
   int? fallbackYear,
   DateTime? statementEnd,
 }) {
-  final value = text.trim().toUpperCase().replaceAll(',', ' ');
+  final value = text
+      .trim()
+      .toUpperCase()
+      .replaceAll(',', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
   var m = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(value);
   if (m != null) {
     return _validDate(
@@ -453,12 +543,10 @@ DateTime? parseBankDate(
     if (year < 100) year += 2000;
     return _validDate(year, int.parse(m.group(2)!), int.parse(m.group(1)!));
   }
-  m = RegExp(r'^(\d{1,2})\s+([A-Z]+)(?:\s+(\d{2,4}))?$').firstMatch(value);
-  if (m != null) {
-    final month = _monthNames[m.group(2)!];
+
+  DateTime? monthNameDate(int day, String monthName, String? yearText) {
+    final month = _monthNames[monthName];
     if (month == null) return null;
-    final day = int.parse(m.group(1)!);
-    final yearText = m.group(3);
     if (yearText != null) {
       var year = int.parse(yearText);
       if (year < 100) year += 2000;
@@ -468,26 +556,44 @@ DateTime? parseBankDate(
     if (statementEnd != null && month > statementEnd.month) year--;
     return _validDate(year, month, day);
   }
+
+  m = RegExp(r'^(\d{1,2})(?:ST|ND|RD|TH)?\s+([A-Z]+)(?:\s+(\d{2,4}))?$')
+      .firstMatch(value);
+  if (m != null) {
+    return monthNameDate(int.parse(m.group(1)!), m.group(2)!, m.group(3));
+  }
+  m = RegExp(r'^([A-Z]+)\s+(\d{1,2})(?:ST|ND|RD|TH)?(?:\s+(\d{2,4}))?$')
+      .firstMatch(value);
+  if (m != null) {
+    return monthNameDate(int.parse(m.group(2)!), m.group(1)!, m.group(3));
+  }
   return null;
 }
 
-/// تحليل مبلغ: فواصل آلاف، £، أقواس للسالب، لاحقة CR/DR.
+/// تحليل مبلغ بصيغ الكشوف: £ ملتصقة أو منفصلة (£2.00 و£ 2.00)،
+/// فواصل آلاف، أقواس للسالب ((2.00) و(£2.00))، لاحقة CR/DR
+/// ملتصقة أو منفصلة (2.00DR و2.00 DR)، وسالب في النهاية (2.00-).
 double? parseBankAmount(String text) {
-  var value = text.trim().toUpperCase();
+  // إزالة £ والمسافات أولاً حتى تعمل بقية الفحوص على صورة واحدة.
+  var value =
+      text.trim().toUpperCase().replaceAll('£', '').replaceAll(' ', '');
   if (value.isEmpty) return null;
   var negative = false;
   if (value.startsWith('(') && value.endsWith(')')) {
     negative = true;
-    value = value.substring(1, value.length - 1).trim();
+    value = value.substring(1, value.length - 1);
   }
   if (value.endsWith('CR')) {
-    value = value.substring(0, value.length - 2).trim();
+    value = value.substring(0, value.length - 2);
   } else if (value.endsWith('DR')) {
     negative = true;
-    value = value.substring(0, value.length - 2).trim();
+    value = value.substring(0, value.length - 2);
   }
-  value =
-      value.replaceAll('£', '').replaceAll(',', '').replaceAll(' ', '').trim();
+  if (value.endsWith('-')) {
+    negative = true;
+    value = value.substring(0, value.length - 1);
+  }
+  value = value.replaceAll(',', '');
   if (value.startsWith('+')) value = value.substring(1);
   if (value.startsWith('-')) {
     negative = true;
@@ -605,8 +711,23 @@ int _findColumn(List<String> headers, List<String> names) {
 /// تحليل كشف CSV: صيغة Lloyds الرسمية أولاً، وصيغة عامة
 /// (تاريخ + وصف + مبلغ) كبديل لبنوك أخرى.
 BankStatementParseResult parseBankStatementCsv(String content) {
+  final nonEmptyLines = content
+      .replaceFirst('\ufeff', '')
+      .split(RegExp(r'\r?\n'))
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty)
+      .toList();
   if (content.trim().isEmpty) {
-    throw const BankStatementParseException('empty');
+    throw BankStatementParseException(
+      'empty',
+      diagnostic: _buildDiagnostic(
+        fileType: 'CSV',
+        nonEmptyLines: nonEmptyLines,
+        unparsed: 0,
+        credits: 0,
+        spending: 0,
+      ),
+    );
   }
   // اختيار الفاصل من أول سطر غير فارغ (فاصلة أو فاصلة منقوطة).
   final firstLine = content
@@ -674,7 +795,16 @@ BankStatementParseResult parseBankStatementCsv(String content) {
     break;
   }
   if (headerIndex < 0) {
-    throw const BankStatementParseException('unrecognised');
+    throw BankStatementParseException(
+      'unrecognised',
+      diagnostic: _buildDiagnostic(
+        fileType: 'CSV',
+        nonEmptyLines: nonEmptyLines,
+        unparsed: 0,
+        credits: 0,
+        spending: 0,
+      ),
+    );
   }
 
   final source =
@@ -768,6 +898,13 @@ BankStatementParseResult parseBankStatementCsv(String content) {
     creditTotal: creditTotal,
     malformedCount: malformedCount,
     source: source,
+    diagnostic: _buildDiagnostic(
+      fileType: 'CSV',
+      nonEmptyLines: nonEmptyLines,
+      unparsed: malformedCount,
+      credits: creditCount,
+      spending: transactions.length,
+    ),
   );
 }
 
@@ -793,12 +930,35 @@ class _PdfRawEntry {
 }
 
 final RegExp _pdfDateAtStart = RegExp(
-  r'^(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s+(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)[A-Z]*(?:\s+\d{2,4})?)\b\s*(.*)$',
+  r'^(\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}'
+  r'|\d{4}-\d{1,2}-\d{1,2}'
+  r'|\d{1,2}(?:ST|ND|RD|TH)?\s+(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)[A-Z]*(?:\s+\d{2,4})?'
+  r'|(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)[A-Z]*\s+\d{1,2}(?:ST|ND|RD|TH)?(?:,?\s+\d{2,4})?'
+  r')\b\s*(.*)$',
+  caseSensitive: false,
+);
+
+/// تاريخ في أي موضع من السطر (لإعادة البناء العمودي).
+final RegExp _pdfDateToken = RegExp(
+  r'\b(?:\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}'
+  r'|\d{4}-\d{1,2}-\d{1,2}'
+  r'|\d{1,2}(?:ST|ND|RD|TH)?\s+(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)[A-Z]*(?:\s+\d{2,4})?'
+  r'|(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)[A-Z]*\s+\d{1,2}(?:ST|ND|RD|TH)?(?:,?\s+\d{2,4})?'
+  r')\b',
   caseSensitive: false,
 );
 
 final RegExp _pdfAmountToken = RegExp(
-  r'\(?-?£?\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})\)?(?:\s?(?:CR|DR))?|-?£?\s?\d+\.\d{2}(?:\s?(?:CR|DR))?',
+  r'\(?-?£?\s?\d{1,3}(?:,\d{3})*(?:\.\d{2})\)?-?(?:\s?(?:CR|DR))?'
+  r'|-?£?\s?\d+\.\d{2}-?(?:\s?(?:CR|DR))?',
+  caseSensitive: false,
+);
+
+/// مبلغ بكسرين عشريين حتماً (لإعادة البناء العمودي، حتى لا
+/// تُلتقط أرقام مرجعية أو سنوات كمبالغ).
+final RegExp _pdfAmountTokenStrict = RegExp(
+  r'\(?-?£?\s?\d{1,3}(?:,\d{3})*\.\d{2}\)?-?(?:\s?(?:CR|DR))?'
+  r'|-?£?\s?\d+\.\d{2}-?(?:\s?(?:CR|DR))?',
   caseSensitive: false,
 );
 
@@ -874,8 +1034,17 @@ bool _isPdfFurniture(String line) {
               : '',
     );
     rest = rest.substring(0, last.start).trim();
-    // إزالة £ أو - متبقية في نهاية الوصف بعد قص المبلغ.
-    rest = rest.replaceAll(RegExp(r'[£\-–—\s]+$'), '').trim();
+    // إزالة فاصل متبقٍّ في نهاية الوصف بعد قص المبلغ (TESCO £
+    // أو TESCO -)، دون لمس سالب ملتصق بمبلغ سابق (2.00-)
+    // حتى لا تضيع إشارته عند إعادة المطابقة.
+    var cleaned = rest;
+    while (true) {
+      final next =
+          cleaned.replaceAll(RegExp(r'(\s[£\-–—]|[£])\s*$'), '').trim();
+      if (next == cleaned) break;
+      cleaned = next;
+    }
+    rest = cleaned;
   }
   return (rest, amounts, suffixes);
 }
@@ -947,9 +1116,25 @@ bool _looksLikeDebit(String description) {
 /// وزائد المبلغ يعني مالاً داخلاً)، ثم بكلمات الوصف الدالة
 /// (SALARY/DWP داخل، DD/VIS خارج)، ثم بلاحقة CR/DR أو الإشارة.
 /// سطر لا يمكن حسم اتجاهه يُعدّ غير محلَّل ولا يُستورد تخميناً.
+///
+/// إن لم يجد التحليل سطراً بسطر شيئاً يذكر جرّب إعادة البناء
+/// من الأعمدة، لأن استخراج PDFBox قد يأتي عموداً بعد عمود لا
+/// سطراً بعد سطر، ولا تُقبل إعادة البناء إلا إن فسّرت معاملات
+/// أكثر. وكل نتيجة أو خطأ يحمل تشخيصاً آمناً للمشاركة.
 BankStatementParseResult parseLloydsPdfText(String text) {
-  if (text.trim().isEmpty) {
-    throw const BankStatementParseException('empty');
+  // نص مستخرج فارغ أو بلا أي حرف/رقم: PDF صورة ممسوحة غالباً،
+  // ورسالته مختلفة عن "لا معاملات إنفاق".
+  if (!RegExp(r'[A-Za-z0-9]').hasMatch(text)) {
+    throw BankStatementParseException(
+      'noText',
+      diagnostic: _buildDiagnostic(
+        fileType: 'PDF',
+        nonEmptyLines: const [],
+        unparsed: 0,
+        credits: 0,
+        spending: 0,
+      ),
+    );
   }
   final lines = text
       .replaceAll('\r\n', '\n')
@@ -957,12 +1142,13 @@ BankStatementParseResult parseLloydsPdfText(String text) {
       .split('\n')
       .map((l) => l.replaceAll(RegExp(r'\s+'), ' ').trim())
       .toList();
+  final nonEmptyLines = lines.where((l) => l.isNotEmpty).toList();
 
   // تاريخ نهاية الكشف لتخمين سنة التواريخ بلا سنة.
   DateTime? statementEnd;
   for (final line in lines) {
     for (final match in RegExp(
-            r'\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4}')
+            r'\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{2,4}')
         .allMatches(line)) {
       final parsed = parseBankDate(match.group(0)!);
       if (parsed != null &&
@@ -1052,10 +1238,6 @@ BankStatementParseResult parseLloydsPdfText(String text) {
       }
     }
     // نص بلا مبالغ ولا معاملة سابقة: ترويسة/عنوان، يُتجاهل.
-  }
-
-  if (rawEntries.isEmpty) {
-    throw const BankStatementParseException('unrecognised');
   }
 
   // ترتيب زمني لحساب الرصيد: الكشوف عادة تصاعدية، وبعض
@@ -1167,11 +1349,338 @@ BankStatementParseResult parseLloydsPdfText(String text) {
         transactionsByIndex[entry.lineIndex]!,
   ];
 
+  // تحليل سطراً بسطر لم يجد شيئاً، أو وجد قليلاً مع أسطر غير
+  // محللة كثيرة (في الاستخراج العمودي يمتص آخر سطر تاريخ أول
+  // مبلغ فيبدو كمعاملة واحدة زائفة): جرّب إعادة البناء العمودي.
+  // لا تُقبل إعادة البناء إلا إن فسّرت معاملات أكثر مما فسّره
+  // التحليل سطراً بسطر، فلا تحل محل تحليل سليم أبداً.
+  final lineTotal = transactions.length + creditCount;
+  if (transactions.isEmpty ||
+      (malformedCount >= 3 && malformedCount > lineTotal)) {
+    final rebuilt = _tryColumnOrderReconstruction(
+      lines: lines,
+      openingBalance: openingBalance,
+      statementEnd: statementEnd,
+    );
+    if (rebuilt != null &&
+        rebuilt.transactions.length + rebuilt.creditCount > lineTotal) {
+      return BankStatementParseResult(
+        transactions: rebuilt.transactions,
+        creditCount: rebuilt.creditCount,
+        creditTotal: rebuilt.creditTotal,
+        malformedCount: 0,
+        source: BankStatementSource.lloydsPdf,
+        diagnostic: _buildDiagnostic(
+          fileType: 'PDF',
+          nonEmptyLines: nonEmptyLines,
+          unparsed: 0,
+          credits: rebuilt.creditCount,
+          spending: rebuilt.transactions.length,
+          usedColumnFallback: true,
+        ),
+      );
+    }
+    if (rawEntries.isEmpty) {
+      throw BankStatementParseException(
+        'unrecognised',
+        diagnostic: _buildDiagnostic(
+          fileType: 'PDF',
+          nonEmptyLines: nonEmptyLines,
+          unparsed: malformedCount,
+          credits: 0,
+          spending: 0,
+        ),
+      );
+    }
+  }
+
   return BankStatementParseResult(
     transactions: transactions,
     creditCount: creditCount,
     creditTotal: creditTotal,
     malformedCount: malformedCount,
     source: BankStatementSource.lloydsPdf,
+    diagnostic: _buildDiagnostic(
+      fileType: 'PDF',
+      nonEmptyLines: nonEmptyLines,
+      unparsed: malformedCount,
+      credits: creditCount,
+      spending: transactions.length,
+    ),
   );
+}
+
+// ---------------------------------------------------------------------------
+// إعادة البناء العمودي (بديل عند فشل التحليل سطراً بسطر)
+// ---------------------------------------------------------------------------
+
+/// نتيجة إعادة بناء عمودي ناجحة.
+typedef _ColumnRebuild = ({
+  List<BankStatementTransaction> transactions,
+  int creditCount,
+  double creditTotal,
+});
+
+RegExpMatch? _firstMatchFrom(RegExp pattern, String text, int start) {
+  for (final match in pattern.allMatches(text, start)) {
+    return match;
+  }
+  return null;
+}
+
+void _addDescriptionFragment(
+  List<({int order, String text})> fragments,
+  int order,
+  String raw,
+) {
+  var text = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+  text = text.replaceAll(RegExp(r'^[£\-–—\s]+|[£\-–—\s]+$'), '').trim();
+  // وصف حقيقي يحتوي حرفاً؛ علامات ترقيم أو أرقام وحدها ليست وصفاً.
+  if (text.isEmpty || !RegExp(r'[A-Za-z]').hasMatch(text)) return;
+  fragments.add((order: order, text: text));
+}
+
+/// تلميح اتجاه من لاحقة CR/DR أو الإشارة أو كلمات الوصف،
+/// أو null إن لم يوجد تلميح.
+bool? _directionHint(
+  ({double value, String suffix, double? balance}) pair,
+  String description,
+) {
+  if (pair.suffix == 'CR') return true;
+  if (pair.suffix == 'DR' || pair.value < 0) return false;
+  if (_looksLikeCredit(description)) return true;
+  if (_looksLikeDebit(description)) return false;
+  return null;
+}
+
+bool _sameRebuild(_ColumnRebuild a, _ColumnRebuild b) {
+  if (a.creditCount != b.creditCount ||
+      (a.creditTotal - b.creditTotal).abs() >= 0.011 ||
+      a.transactions.length != b.transactions.length) {
+    return false;
+  }
+  for (var i = 0; i < a.transactions.length; i++) {
+    final x = a.transactions[i];
+    final y = b.transactions[i];
+    if (x.date != y.date ||
+        x.description != y.description ||
+        (x.amount - y.amount).abs() >= 0.011) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// إعادة بناء المعاملات عندما يستخرج PDFBox النص عموداً بعد
+/// عمود: كل التواريخ ثم كل الأوصاف ثم كل المبالغ ثم الأرصدة،
+/// فيفشل التحليل سطراً بسطر رغم أن البيانات كلها موجودة.
+/// تُستدعى فقط عندما لا يجد التحليل سطراً بسطر شيئاً يذكر،
+/// وتُعلَّم النتيجة في التشخيص (usedColumnFallback).
+///
+/// نجمع التواريخ والأوصاف والمبالغ بترتيب ظهورها في المستند
+/// ونربطها بالموضع (الأول بالأول...). لا يُقبل البناء إلا بشروط
+/// صارمة، وأي غموض يعيد null بدل التخمين ويبقى التشخيص بديلاً:
+/// * تاريخان على الأقل، والتواريخ رتيبة (تصاعدية أو تنازلية).
+/// * عدد الأوصاف يساوي عدد التواريخ تماماً.
+/// * عدد المبالغ يساوي عدد التواريخ (بلا عمود رصيد) أو ضعفه
+///   (مبلغ + رصيد لكل معاملة).
+/// * مع عمود الرصيد يجب أن يتحقق حساب الرصيد لكل معاملة:
+///   فرق الرصيد يساوي مبلغ المعاملة تماماً، في ترتيب كتل
+///   (المبالغ ثم الأرصدة) أو ترتيب متناوب (مبلغ، رصيد، ...)،
+///   ولا يُقبل إلا ترتيب واحد متحقق، أو ترتيبان بنتيجة واحدة.
+_ColumnRebuild? _tryColumnOrderReconstruction({
+  required List<String> lines,
+  required double? openingBalance,
+  required DateTime? statementEnd,
+}) {
+  // جمع الرموز بترتيب المستند: تواريخ ومبالغ ونصوص وصف.
+  final dates = <({int order, DateTime date})>[];
+  final amounts = <({int order, double value, String suffix})>[];
+  final fragments = <({int order, String text})>[];
+  var order = 0;
+
+  for (final line in lines) {
+    if (line.isEmpty) continue;
+    final upper = line.toUpperCase();
+    if (upper.contains('BROUGHT FORWARD') ||
+        upper.contains('OPENING BALANCE') ||
+        upper.contains('BALANCE FORWARD') ||
+        upper.contains('CARRIED FORWARD') ||
+        upper.contains('CLOSING BALANCE')) {
+      continue;
+    }
+    if (_isPdfFurniture(line)) continue;
+
+    var pos = 0;
+    while (pos < line.length) {
+      final dateMatch = _firstMatchFrom(_pdfDateToken, line, pos);
+      final amountMatch = _firstMatchFrom(_pdfAmountTokenStrict, line, pos);
+      // الأقرب بداية أولاً؛ عند التساوي التاريخ.
+      final RegExpMatch? next;
+      final bool nextIsDate;
+      if (dateMatch != null &&
+          (amountMatch == null || dateMatch.start <= amountMatch.start)) {
+        next = dateMatch;
+        nextIsDate = true;
+      } else if (amountMatch != null) {
+        next = amountMatch;
+        nextIsDate = false;
+      } else {
+        next = null;
+        nextIsDate = false;
+      }
+      if (next == null) {
+        _addDescriptionFragment(fragments, order++, line.substring(pos));
+        break;
+      }
+      if (next.start > pos) {
+        _addDescriptionFragment(
+            fragments, order++, line.substring(pos, next.start));
+      }
+      final token = next.group(0)!;
+      if (nextIsDate) {
+        final parsed = parseBankDate(token, statementEnd: statementEnd);
+        if (parsed == null) return null; // تاريخ غير مفهوم: غموض
+        dates.add((order: order++, date: parsed));
+      } else {
+        final value = parseBankAmount(token);
+        if (value == null) return null;
+        final tokenUpper = token.toUpperCase();
+        amounts.add((
+          order: order++,
+          value: value,
+          suffix: tokenUpper.endsWith('CR')
+              ? 'CR'
+              : tokenUpper.endsWith('DR')
+                  ? 'DR'
+                  : '',
+        ));
+      }
+      pos = next.end;
+    }
+  }
+
+  final n = dates.length;
+  if (n < 2 || amounts.isEmpty) return null;
+
+  // نص قبل أول تاريخ (عنوان/ترويسة) ونص بعد آخر مبلغ (تذييل)
+  // ليس أوصاف معاملات في الترتيب العمودي.
+  final firstDateOrder = dates.first.order;
+  final lastAmountOrder = amounts.last.order;
+  final descriptions = [
+    for (final f in fragments)
+      if (f.order > firstDateOrder && f.order < lastAmountOrder) f.text,
+  ];
+  if (descriptions.length != n) return null;
+  if (amounts.length != n && amounts.length != 2 * n) return null;
+
+  // التواريخ رتيبة حتماً، وإلا فالربط بالموضع غير موثوق.
+  var ascending = true;
+  var descendingOrder = true;
+  for (var i = 1; i < n; i++) {
+    if (dates[i].date.isBefore(dates[i - 1].date)) ascending = false;
+    if (dates[i].date.isAfter(dates[i - 1].date)) descendingOrder = false;
+  }
+  if (!ascending && !descendingOrder) return null;
+  final reversed = descendingOrder && !ascending;
+
+  var chronoDates = [for (final d in dates) d.date];
+  var chronoDescriptions = List.of(descriptions);
+  if (reversed) {
+    chronoDates = chronoDates.reversed.toList();
+    chronoDescriptions = chronoDescriptions.reversed.toList();
+  }
+
+  // بناء النتائج من أزواج (مبلغ، رصيد) بترتيب المستند، مع
+  // التحقق من حساب الرصيد متى وُجد عمود رصيد.
+  _ColumnRebuild? buildFromPairs(
+    List<({double value, String suffix, double? balance})> docPairs,
+  ) {
+    final chronoPairs = reversed ? docPairs.reversed.toList() : docPairs;
+    final isCredit = List<bool?>.filled(n, null);
+    if (chronoPairs.first.balance != null) {
+      for (var i = 0; i < n; i++) {
+        final amount = chronoPairs[i].value.abs();
+        if (amount <= 0) return null;
+        final balance = chronoPairs[i].balance!;
+        final double? prev =
+            i == 0 ? openingBalance : chronoPairs[i - 1].balance;
+        if (prev == null) {
+          // أول معاملة بلا رصيد افتتاحي: الاتجاه من تلميح فقط،
+          // وإلا غموض لا يُخمَّن.
+          isCredit[i] =
+              _directionHint(chronoPairs[i], chronoDescriptions[i]);
+          if (isCredit[i] == null) return null;
+        } else {
+          final delta = balance - prev;
+          if (delta == 0 || (delta.abs() - amount).abs() >= 0.011) {
+            return null;
+          }
+          isCredit[i] = delta > 0;
+        }
+      }
+    } else {
+      for (var i = 0; i < n; i++) {
+        if (chronoPairs[i].value.abs() <= 0) return null;
+        // بلا عمود رصيد: تلميح الاتجاه، والافتراضي مال خارج
+        // كما في سطر بمبلغ واحد، والمستخدم يراجع قبل الحفظ.
+        isCredit[i] =
+            _directionHint(chronoPairs[i], chronoDescriptions[i]) ?? false;
+      }
+    }
+
+    final transactions = <BankStatementTransaction>[];
+    var creditCount = 0;
+    var creditTotal = 0.0;
+    for (var docIndex = 0; docIndex < n; docIndex++) {
+      final chronoIndex = reversed ? n - 1 - docIndex : docIndex;
+      final amount = chronoPairs[chronoIndex].value.abs();
+      if (isCredit[chronoIndex]!) {
+        creditCount++;
+        creditTotal += amount;
+      } else {
+        transactions.add(_makeTransaction(
+          date: chronoDates[chronoIndex],
+          description: chronoDescriptions[chronoIndex],
+          amount: amount,
+          type: '',
+          source: BankStatementSource.lloydsPdf,
+        ));
+      }
+    }
+    return (
+      transactions: transactions,
+      creditCount: creditCount,
+      creditTotal: creditTotal,
+    );
+  }
+
+  if (amounts.length == n) {
+    return buildFromPairs([
+      for (final a in amounts)
+        (value: a.value, suffix: a.suffix, balance: null),
+    ]);
+  }
+  // ضعف العدد: كتلة (كل المبالغ ثم كل الأرصدة) أو متناوب
+  // (مبلغ، رصيد، مبلغ، رصيد...). حساب الرصيد يحسم أيهما.
+  final block = buildFromPairs([
+    for (var i = 0; i < n; i++)
+      (
+        value: amounts[i].value,
+        suffix: amounts[i].suffix,
+        balance: amounts[n + i].value,
+      ),
+  ]);
+  final interleaved = buildFromPairs([
+    for (var i = 0; i < n; i++)
+      (
+        value: amounts[2 * i].value,
+        suffix: amounts[2 * i].suffix,
+        balance: amounts[2 * i + 1].value,
+      ),
+  ]);
+  if (block != null && interleaved != null) {
+    return _sameRebuild(block, interleaved) ? block : null;
+  }
+  return block ?? interleaved;
 }
