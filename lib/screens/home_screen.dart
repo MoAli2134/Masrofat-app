@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/language_toggle.dart';
 import '../models/models.dart';
+import '../services/bank_statement_import_flow.dart';
 import '../services/database_helper.dart';
 import '../services/refresh_service.dart';
 import '../services/voice_command_parser.dart';
@@ -52,8 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     RefreshService.instance.tick.removeListener(_onRefreshTick);
-    VoiceInputService.instance.listening
-        .removeListener(_onListeningChanged);
+    VoiceInputService.instance.listening.removeListener(_onListeningChanged);
     VoiceInputService.instance.cancelListening();
     super.dispose();
   }
@@ -166,8 +166,10 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _loadData() async {
     final monthKey = currentMonthKey();
     final monthTotal = await DatabaseHelper.instance.getTotalForMonth(monthKey);
-    final todayTotal = await DatabaseHelper.instance.getTotalForDay(DateTime.now());
-    final totals = await DatabaseHelper.instance.getCategoryTotalsForMonth(monthKey);
+    final todayTotal =
+        await DatabaseHelper.instance.getTotalForDay(DateTime.now());
+    final totals =
+        await DatabaseHelper.instance.getCategoryTotalsForMonth(monthKey);
     final all = await DatabaseHelper.instance.getExpensesForMonth(monthKey);
     final budget = await DatabaseHelper.instance.getBudget('__total__');
     if (!mounted) return;
@@ -226,19 +228,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Text(
                     AppStrings.monthName(now.year, now.month),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 12),
                   _voiceCommandCard(),
                   const SizedBox(height: 12),
+                  _bankImportCard(),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
-                        child: _summaryCard(AppStrings.t('monthSpent'), formatPounds(_monthTotal), Colors.blue),
+                        child: _summaryCard(AppStrings.t('monthSpent'),
+                            formatPounds(_monthTotal), Colors.blue),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: _summaryCard(AppStrings.t('todaySpent'), formatPounds(_todayTotal), Colors.green),
+                        child: _summaryCard(AppStrings.t('todaySpent'),
+                            formatPounds(_todayTotal), Colors.green),
                       ),
                     ],
                   ),
@@ -270,18 +277,25 @@ class _HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 8),
                             LinearProgressIndicator(
                               value: _totalBudget! > 0
-                                  ? (_monthTotal / _totalBudget!).clamp(0.0, 1.0)
+                                  ? (_monthTotal / _totalBudget!)
+                                      .clamp(0.0, 1.0)
                                   : 0,
-                              color: _monthTotal > _totalBudget! ? Colors.red : Colors.blue,
+                              color: _monthTotal > _totalBudget!
+                                  ? Colors.red
+                                  : Colors.blue,
                               minHeight: 10,
                             ),
                             const SizedBox(height: 6),
                             Text(
                               _monthTotal > _totalBudget!
-                                  ? AppStrings.overBudgetBy(formatPounds(_monthTotal - _totalBudget!))
-                                  : AppStrings.budgetRemaining(formatPounds(_totalBudget! - _monthTotal)),
+                                  ? AppStrings.overBudgetBy(
+                                      formatPounds(_monthTotal - _totalBudget!))
+                                  : AppStrings.budgetRemaining(formatPounds(
+                                      _totalBudget! - _monthTotal)),
                               style: TextStyle(
-                                color: _monthTotal > _totalBudget! ? Colors.red : Colors.green,
+                                color: _monthTotal > _totalBudget!
+                                    ? Colors.red
+                                    : Colors.green,
                               ),
                             ),
                           ],
@@ -289,7 +303,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  Text(AppStrings.t('expensesByCategory'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(AppStrings.t('expensesByCategory'),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   if (_categoryTotals.isEmpty)
                     Card(
@@ -314,14 +330,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                   sectionsSpace: 2,
                                   centerSpaceRadius: 40,
                                   sections: _categoryTotals.entries.map((e) {
-                                    final color = Color(categoryColors[e.key] ?? 0xFF9E9E9E);
-                                    final percent = _monthTotal > 0 ? (e.value / _monthTotal * 100) : 0;
+                                    final color = Color(
+                                        categoryColors[e.key] ?? 0xFF9E9E9E);
+                                    final percent = _monthTotal > 0
+                                        ? (e.value / _monthTotal * 100)
+                                        : 0;
                                     return PieChartSectionData(
                                       value: e.value,
                                       title: '${percent.toStringAsFixed(0)}%',
                                       color: color,
                                       radius: 55,
-                                      titleStyle: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                      titleStyle: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12),
                                     );
                                   }).toList(),
                                 ),
@@ -329,15 +351,22 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             const SizedBox(height: 12),
                             ..._categoryTotals.entries.map((e) {
-                              final color = Color(categoryColors[e.key] ?? 0xFF9E9E9E);
+                              final color =
+                                  Color(categoryColors[e.key] ?? 0xFF9E9E9E);
                               return Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 3),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 3),
                                 child: Row(
                                   children: [
-                                    Container(width: 14, height: 14, color: color),
+                                    Container(
+                                        width: 14, height: 14, color: color),
                                     const SizedBox(width: 8),
-                                    Expanded(child: Text(AppStrings.categoryDisplay(e.key))),
-                                    Text(formatPounds(e.value), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                    Expanded(
+                                        child: Text(
+                                            AppStrings.categoryDisplay(e.key))),
+                                    Text(formatPounds(e.value),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.bold)),
                                   ],
                                 ),
                               );
@@ -347,25 +376,37 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  Text(AppStrings.t('recentExpenses'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(AppStrings.t('recentExpenses'),
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   if (_recent.isEmpty)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(20),
-                        child: Text(AppStrings.t('noExpensesYet'), textAlign: TextAlign.center),
+                        child: Text(AppStrings.t('noExpensesYet'),
+                            textAlign: TextAlign.center),
                       ),
                     )
                   else
                     ..._recent.map((e) => Card(
                           child: ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: Color(categoryColors[e.category] ?? 0xFF9E9E9E),
-                              child: Text(AppStrings.categoryDisplay(e.category).substring(0, 1), style: const TextStyle(color: Colors.white)),
+                              backgroundColor: Color(
+                                  categoryColors[e.category] ?? 0xFF9E9E9E),
+                              child: Text(
+                                  AppStrings.categoryDisplay(e.category)
+                                      .substring(0, 1),
+                                  style: const TextStyle(color: Colors.white)),
                             ),
-                            title: Text(e.note.isEmpty ? AppStrings.categoryDisplay(e.category) : e.note),
-                            subtitle: Text('${AppStrings.categoryDisplay(e.category)} • ${e.date.day}/${e.date.month}/${e.date.year} • ${AppStrings.paymentDisplay(e.paymentMethod)}'),
-                            trailing: Text(formatPounds(e.amount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                            title: Text(e.note.isEmpty
+                                ? AppStrings.categoryDisplay(e.category)
+                                : e.note),
+                            subtitle: Text(
+                                '${AppStrings.categoryDisplay(e.category)} • ${e.date.day}/${e.date.month}/${e.date.year} • ${AppStrings.paymentDisplay(e.paymentMethod)}'),
+                            trailing: Text(formatPounds(e.amount),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
                           ),
                         )),
                 ],
@@ -443,6 +484,52 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// بطاقة استيراد كشف حساب بنكي (PDF أو CSV) من ملف على الجهاز.
+  Widget _bankImportCard() {
+    final colorScheme = Theme.of(context).colorScheme;
+    return Card(
+      child: InkWell(
+        onTap: () async {
+          final count = await pickAndImportBankStatement(context);
+          if (count != null && count > 0 && mounted) _loadData();
+        },
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: colorScheme.primary.withOpacity(0.15),
+                child: Icon(
+                  Icons.account_balance,
+                  color: colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      AppStrings.t('importBankStatement'),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      AppStrings.t('importBankStatementHint'),
+                      overflow: TextOverflow.ellipsis,
+                      maxLines: 2,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _summaryCard(String label, String value, Color color) {
     return Card(
       color: color.withOpacity(0.12),
@@ -453,7 +540,9 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(label, style: const TextStyle(fontSize: 13)),
             const SizedBox(height: 6),
-            Text(value, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+            Text(value,
+                style: TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.bold, color: color)),
           ],
         ),
       ),

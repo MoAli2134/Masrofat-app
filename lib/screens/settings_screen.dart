@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_strings.dart';
 import '../l10n/language_service.dart';
 import '../l10n/theme_service.dart';
+import '../services/bank_statement_import_flow.dart';
 import '../services/icon_service.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -70,6 +71,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _sectionTitle(AppStrings.t('importBankStatement')),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.account_balance),
+              title: Text(AppStrings.t('importBankStatement')),
+              subtitle: Text(AppStrings.t('importBankStatementHint')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => pickAndImportBankStatement(context),
+            ),
+          ),
+          const SizedBox(height: 16),
           _sectionTitle(AppStrings.t('settingsLanguage')),
           Card(
             child: ValueListenableBuilder<String>(
@@ -169,7 +181,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       : null,
                                 ),
                                 child: isSelected
-                                    ? const Icon(Icons.check, color: Colors.white)
+                                    ? const Icon(Icons.check,
+                                        color: Colors.white)
                                     : null,
                               ),
                               const SizedBox(height: 6),
@@ -218,8 +231,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           : (isSelected
                               ? Icon(
                                   Icons.check_circle,
-                                  color:
-                                      Theme.of(context).colorScheme.primary,
+                                  color: Theme.of(context).colorScheme.primary,
                                 )
                               : null),
                       onTap: () => _pickIcon(icon.key),
