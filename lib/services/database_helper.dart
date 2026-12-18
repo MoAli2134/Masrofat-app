@@ -20,7 +20,8 @@ class DatabaseHelper {
   Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'masrofat.db');
-    return await openDatabase(path, version: 4, onCreate: _onCreate, onUpgrade: _onUpgrade);
+    return await openDatabase(path,
+        version: 5, onCreate: _onCreate, onUpgrade: _onUpgrade);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -85,6 +86,30 @@ class DatabaseHelper {
         )
       ''');
     }
+    if (oldVersion < 5) {
+      // بصمات معاملات كشوف الحساب المستوردة لمنع التكرار الواعي
+      // بالعدد: كل استيراد يضيف صفاً لكل نسخة مستوردة، فمعاملتان
+      // متطابقتان في اليوم نفسه (باص ذهاباً وإياباً) لهما صفان،
+      // وإعادة استيراد الكشف نفسه لا تضيف شيئاً. المصروفات
+      // المدخلة يدوياً بلا بصمة ولا تؤثر في العدّ.
+      await _createImportedTransactionsTable(db);
+    }
+  }
+
+  Future<void> _createImportedTransactionsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS imported_transactions(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        fingerprint TEXT NOT NULL,
+        source TEXT NOT NULL,
+        expense_id INTEGER,
+        imported_at TEXT NOT NULL DEFAULT ''
+      )
+    ''');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_imported_fingerprint '
+      'ON imported_transactions(fingerprint)',
+    );
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -161,6 +186,8 @@ class DatabaseHelper {
         PRIMARY KEY (kind, key)
       )
     ''');
+    // ---------- بصمات معاملات كشوف الحساب المستوردة ----------
+    await _createImportedTransactionsTable(db);
     // ---------- الإعدادات (مثل اللغة المحفوظة) ----------
     await db.execute('''
       CREATE TABLE settings(
@@ -212,7 +239,55 @@ class DatabaseHelper {
 
   Future<int> deleteExpense(int id) async {
     final db = await database;
+    // حذف مصروف مستورد يحرّر بصمته، فيمكن إعادة استيراده لاحقاً
+    // بدل أن يبقى محجوباً كبصمة بلا مصروف.
+    await db.delete('imported_transactions',
+        where: 'expense_id = ?', whereArgs: [id]);
     return await db.delete('expenses', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ---------- استيراد كشوف الحساب ----------
+
+  /// عدد نسخ كل بصمة مستوردة سابقاً (من كل المصادر، حتى يعمل
+  /// منع التكرار لو استُوردت الفترة نفسها PDF ثم CSV).
+  /// المصروفات اليدوية بلا بصمة فلا تظهر هنا.
+  Future<Map<String, int>> getImportedFingerprintCounts() async {
+    final db = await database;
+    final maps = await db.query(
+      'imported_transactions',
+      columns: ['fingerprint'],
+    );
+    final counts = <String, int>{};
+    for (final map in maps) {
+      final fingerprint = map['fingerprint'] as String;
+      counts[fingerprint] = (counts[fingerprint] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  /// حفظ معاملات مستوردة دفعة واحدة مع بصماتها، في معاملة
+  /// قاعدة بيانات واحدة: إما تُحفظ كلها أو لا شيء.
+  /// يعيد عدد المصروفات المحفوظة.
+  Future<int> importExpensesWithFingerprints(
+    List<({Expense expense, String fingerprint, String source})> items,
+  ) async {
+    if (items.isEmpty) return 0;
+    final db = await database;
+    final importedAt = DateTime.now().toIso8601String();
+    var count = 0;
+    await db.transaction((txn) async {
+      for (final item in items) {
+        final expenseId = await txn.insert('expenses', item.expense.toMap());
+        await txn.insert('imported_transactions', {
+          'fingerprint': item.fingerprint,
+          'source': item.source,
+          'expense_id': expenseId,
+          'imported_at': importedAt,
+        });
+        count++;
+      }
+    });
+    return count;
   }
 
   Future<List<Expense>> getAllExpenses() async {
@@ -347,13 +422,15 @@ class DatabaseHelper {
 
   Future<List<SupplyItem>> getAllSupplies() async {
     final db = await database;
-    final maps = await db.query('supplies', orderBy: 'isPurchased ASC, id DESC');
+    final maps =
+        await db.query('supplies', orderBy: 'isPurchased ASC, id DESC');
     return maps.map((m) => SupplyItem.fromMap(m)).toList();
   }
 
   Future<int> deletePurchasedSupplies() async {
     final db = await database;
-    return await db.delete('supplies', where: 'isPurchased = ?', whereArgs: [1]);
+    return await db
+        .delete('supplies', where: 'isPurchased = ?', whereArgs: [1]);
   }
 
   // ---------- الأقسام المخصصة للمستلزمات ----------
@@ -365,8 +442,7 @@ class DatabaseHelper {
 
   Future<List<CustomSupplySection>> getAllCustomSupplySections() async {
     final db = await database;
-    final maps =
-        await db.query('custom_supply_sections', orderBy: 'id ASC');
+    final maps = await db.query('custom_supply_sections', orderBy: 'id ASC');
     return maps.map((m) => CustomSupplySection.fromMap(m)).toList();
   }
 
@@ -379,8 +455,8 @@ class DatabaseHelper {
         where: 'category = ?', whereArgs: [key]);
     await db.delete('custom_supply_items',
         where: 'section_key = ?', whereArgs: [key]);
-    return await db.delete('custom_supply_sections',
-        where: 'key = ?', whereArgs: [key]);
+    return await db
+        .delete('custom_supply_sections', where: 'key = ?', whereArgs: [key]);
   }
 
   // ---------- العناصر المخصصة للمستلزمات ----------
@@ -398,8 +474,8 @@ class DatabaseHelper {
 
   Future<int> deleteCustomSupplyItem(int id) async {
     final db = await database;
-    return await db.delete('custom_supply_items',
-        where: 'id = ?', whereArgs: [id]);
+    return await db
+        .delete('custom_supply_items', where: 'id = ?', whereArgs: [id]);
   }
 
   // ---------- أنواع الفواتير المخصصة ----------
